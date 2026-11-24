@@ -1,11 +1,21 @@
 import { createDefaultCommandRegistry } from "../builtin/registerCommands.js";
-import { registerBuiltinShapes } from "../builtin/registerShapes.js";
-import { ShapeRegistry } from "../model/ShapeRegistry.js";
+import {
+	createDefaultAttributeRegistry,
+	createDefaultShapeRegistry,
+	createDefaultTreeDecoratorRegistry,
+} from "../builtin/defaultRegistries.js";
 import { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
 import { CommandRegistry } from "../plugin/CommandRegistry.js";
 import type { PluginContext } from "../plugin/PluginContext.js";
 import { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
+import { ShapeRegistry } from "../model/ShapeRegistry.js";
 import statsPlugin from "../../plugins/command-stats/src/StatsPlugin.js";
+
+export {
+	createDefaultAttributeRegistry,
+	createDefaultShapeRegistry,
+	createDefaultTreeDecoratorRegistry,
+};
 
 /** 一次启动用到的四类注册表。插件只往这里追加，不另建一套。 */
 export interface HostRegistries {
@@ -16,23 +26,6 @@ export interface HostRegistries {
 }
 
 /** 默认启动时的图形装配。不包含 box 等可选插件。 */
-export function createDefaultShapeRegistry(): ShapeRegistry {
-	const registry = new ShapeRegistry();
-	registerBuiltinShapes(registry);
-	return registry;
-}
-
-/** 默认不注册属性处理器。未命中时 set 仍走图形自己的白名单。 */
-export function createDefaultAttributeRegistry(): AttributeHandlerRegistry {
-	return new AttributeHandlerRegistry();
-}
-
-/** 默认不注册树标签。tree 输出与第一阶段逐字节相同。 */
-export function createDefaultTreeDecoratorRegistry(): TreeDecoratorRegistry {
-	return new TreeDecoratorRegistry();
-}
-
-/** 内置能力，再用代码装配激活 stats。配置文件不负责这条命令。 */
 export function createBuiltinRegistries(): HostRegistries {
 	const registries: HostRegistries = {
 		shapes: createDefaultShapeRegistry(),

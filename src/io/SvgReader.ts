@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { XMLParser } from "fast-xml-parser";
 
-import { createDefaultShapeRegistry } from "../host/assemble.js";
+import { createDefaultShapeRegistry } from "../builtin/defaultRegistries.js";
 import { Document } from "../model/Document.js";
 import type { Shape } from "../model/Shape.js";
 import {

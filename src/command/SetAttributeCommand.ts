@@ -1,7 +1,7 @@
 import { DocumentSnapshot } from "../io/DocumentSnapshot.js";
 import { DocumentStore } from "../model/DocumentStore.js";
 import type { ShapeRegistry } from "../model/ShapeRegistry.js";
-import { createDefaultShapeRegistry } from "../host/assemble.js";
+import { createDefaultShapeRegistry } from "../builtin/defaultRegistries.js";
 import type { Shape } from "../model/Shape.js";
 import type { AttributeHandler } from "../plugin/AttributeHandler.js";
 import { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";

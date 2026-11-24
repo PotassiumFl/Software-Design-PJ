@@ -1,7 +1,7 @@
 import type { Document } from "../model/Document.js";
 import type { DocumentStore } from "../model/DocumentStore.js";
 import type { ShapeRegistry } from "../model/ShapeRegistry.js";
-import { createDefaultShapeRegistry } from "../host/assemble.js";
+import { createDefaultShapeRegistry } from "../builtin/defaultRegistries.js";
 
 import { SvgReader } from "./SvgReader.js";
 import { SvgWriter } from "./SvgWriter.js";

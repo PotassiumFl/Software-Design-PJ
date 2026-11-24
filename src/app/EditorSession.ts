@@ -20,7 +20,7 @@ import {
 	createDefaultAttributeRegistry,
 	createDefaultShapeRegistry,
 	createDefaultTreeDecoratorRegistry,
-} from "../host/assemble.js";
+} from "../builtin/defaultRegistries.js";
 import type { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
 import type { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
 import { SvgReader } from "../io/SvgReader.js";
