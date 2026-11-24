@@ -47,7 +47,7 @@ describe("metrics", () => {
 			assert.equal(report.totals[category].files, listed.length);
 		}
 		assert.ok(report.totals.kernel.toLines > report.totals.kernel.fromLines);
-		assert.equal(report.totals.plugin.toLines, 0);
+		assert.ok(report.totals.plugin.toLines > 0);
 		assert.match(report.markdown, /内核/);
 		assert.match(report.markdown, /装配/);
 		assert.match(report.note, /p2/);
