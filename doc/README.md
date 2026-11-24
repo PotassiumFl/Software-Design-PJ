@@ -152,3 +152,56 @@ ShowFormatter --> Document
 - `Repl` 的标准输入循环没有自动化测试，命令语义由 `CommandDispatcher` 和 `EditorSession` 的测试覆盖。
 - `box` 没有实现测试之外的行为；现有测试只确认它不在内置类型表中。
 
+## VSCode 扩展
+
+扩展在 `vscode/svg-ext`。它给资源管理器里的 `.svg` 文件加上 `[]`，并在原生大纲里显示元素层级。标记和大纲都不改文件名，也不改文件内容。
+
+### 安装与启动
+
+在仓库根目录执行 `npm install`。启动开发宿主：
+
+```text
+npm run ext
+```
+
+这条命令先编译 `vscode/svg-ext`，再用 `--extensionDevelopmentPath` 打开一个标题带 Extension Development Host 的窗口，并载入本仓库。`[]` 和大纲只出现在这个窗口里。普通窗口没有加载该扩展。
+
+资源管理器里，只有非目录、扩展名为 `.svg` 的条目显示 `[]`。目录和其他文件没有这个标记。
+
+![资源管理器中的 SVG 标记](images/vscode-badge.png)
+
+大纲挂在文本编辑器上。若 SVG 以图片预览打开，大纲是空的。在标签上选择“重新打开编辑器方式”，再选“文本编辑器”。然后用“视图: 打开视图”打开“大纲”。点 `rect#start` 会跳到 `doc/examples/example.svg` 的第 3 行。没有 `id` 的 `<text>` 只显示 `text`。
+
+![大纲定位到 rect#start](images/vscode-outline.png)
+
+示例文件是 `doc/examples/example.svg`，旁边的 `doc/examples/notes.txt` 用来对照“非 SVG 不加标记”。仓库默认忽略 `*.svg`，这个示例被单独放行。
+
+### VSCode 与扩展各自做什么
+
+VSCode 提供扩展宿主、资源管理器、文本编辑器和大纲视图。它决定何时激活扩展，并在需要时调用扩展注册的回调。把 `[]` 画到文件名旁边、把符号画成大纲树、根据选区跳到源码、在文档变更后重新查询，都是 VSCode 的工作。
+
+扩展在 `activate` 里做两件注册：
+
+- `vscode.window.registerFileDecorationProvider`，回调是 `provideFileDecoration`。
+- `vscode.languages.registerDocumentSymbolProvider`，选择器是 `**/*.svg` 与 `**/*.SVG`，回调是 `provideDocumentSymbols`。
+
+注册之后，调用方向是 VSCode 调用扩展。资源管理器枚举条目时传入 `Uri`。扩展用 `vscode.workspace.fs.stat` 判断是不是目录，再用 `badgeForSvgFile` 看最后一个路径段的扩展名。是 SVG 文件就返回 `new vscode.FileDecoration("[]", "SVG")`，否则返回 `undefined`。注册完成后 `onDidChangeFileDecorations` 发出一次 `undefined`，让资源管理器立刻重查。
+
+大纲打开或文档变更时，VSCode 把当前文本文档交给 `provideDocumentSymbols`。扩展读取 `document.getText()`，交给 `parseSvgOutline`。每个节点映射成 `DocumentSymbol`：`range` 从起始标签覆盖到结束标签，`selectionRange` 落在起始标签上，所以点击会跳到那一行。有子节点的符号用 `SymbolKind.Namespace`，叶子用 `SymbolKind.Field`。标签不完整或结束标签对不上时，解析结果是空数组；回调再套一层 `try/catch`，异常也变成空大纲，扩展不退出。
+
+### 文件装饰与 Decorator、Adapter
+
+这里的文件装饰不是经典 Decorator。经典 Decorator 用一个实现同一接口的包装对象包住原对象，客户端仍按原接口调用，附加行为发生在转发前后。扩展没有包装文件、`Uri` 或资源管理器节点，也没有把包装后的对象交回给 VSCode。它只注册一个提供者。VSCode 在画某一行时来问：这个 `Uri` 要不要额外的标记。标记是视图上的附加信息，文件对象保持原样。
+
+它也不是 Adapter。Adapter 把一个已有接口转换成客户端需要的另一个接口，客户端只依赖目标接口。后面的 `dir` 才会这样用：内核依赖目录列表接口，插件用文件系统适配器去实现它。文件装饰没有把一种文件接口翻译成另一种。`Uri` 进、`FileDecoration` 出，是一次查询，不是接口转接。
+
+扩展里的对象组合是另一件事：`extension.ts` 把纯函数 `badgeForSvgFile`、`parseSvgOutline` 和 VSCode 的注册 API 组合起来。这两个函数不引用 `vscode`，测试可以直接调用。大纲的 `DocumentSymbolProvider` 同样是 VSCode 规定的回调，不是去装饰某个符号对象，也不是把 XML 解析器适配成编辑器。
+
+### 为何不复用 Phase 1 的解析和模型
+
+CLI 的读入在 `src/io/SvgSnippetParser.ts` 和 `src/io/SvgReader.ts`。它只接受 `rect`、`circle`、`ellipse`、`line`、`text`、`g`，其他标签直接跳过。`extractSvgInnerContent` 只取出 `<svg>` 里面的片段，根元素本身不是树上的一个节点。没有 `id` 时，`SvgReader` 会分配 `rect1` 这类 id 并给出 warning。大纲要求没有 `id` 时只显示标签名，不能替它发明 id。
+
+这条路径的产物是 `Document` 和 `Shape`：几何、属性、id 索引和撤销都在模型里。大纲要的是标签名、可选 id，以及 0 起始的行和列。`fast-xml-parser` 得到的是属性对象，不保留“点击后要跳到的原始位置”。编辑到一半、标签还没闭合时，CLI 读入停在配不上的位置或跳过片段；大纲则必须返回空数组，并且不能把编辑器会话弄失败。此时也还不存在一份可遍历的 `Shape` 树。
+
+扩展宿主不应该为了大纲去构造编辑器文档，也不应该依赖 `src/io`。`io` 依赖 `model`，模型又和图形工厂绑在一起。把它们引进 `vscode/svg-ext`，大纲就会跟着六种内置图形和读入警告一起变。扩展因此自己做一次轻量扫描：跳过注释、声明和 CDATA，记录起始位置，按开始标签和结束标签配对。可共用的只有“嵌套要保留、名字可以带 id”这一点，类和遍历都不能直接拿来用。
+

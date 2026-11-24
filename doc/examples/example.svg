@@ -1,0 +1,6 @@
+<svg id="diagram">
+  <g id="box">
+    <rect id="start" x="40" y="40" width="120" height="48"/>
+    <text x="52" y="70">start</text>
+  </g>
+</svg>

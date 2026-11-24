@@ -2,3 +2,4 @@ node_modules/
 dist/
 doc/plans/
 *.svg
+!doc/examples/example.svg

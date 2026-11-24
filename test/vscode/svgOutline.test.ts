@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
 	parseSvgOutline,
@@ -99,5 +102,30 @@ describe("svg outline", () => {
 		assert.doesNotThrow(() => {
 			assert.deepEqual(parseSvgOutline("<svg></g>"), []);
 		});
+	});
+
+	it("parses the submitted example with rect#start on editor line 3", () => {
+		const path = join(
+			dirname(fileURLToPath(import.meta.url)),
+			"../../doc/examples/example.svg",
+		);
+		const text = readFileSync(path, "utf8");
+		const rect = parseSvgOutline(text)[0]?.children[0]?.children[0];
+
+		assert.deepEqual(names(parseSvgOutline(text)), [
+			{
+				name: "svg#diagram",
+				children: [
+					{
+						name: "g#box",
+						children: [
+							{ name: "rect#start", children: [] },
+							{ name: "text", children: [] },
+						],
+					},
+				],
+			},
+		]);
+		assert.equal(rect?.start.line, 2);
 	});
 });
