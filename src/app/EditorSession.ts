@@ -16,7 +16,11 @@ import {
 	NO_SAVE_PATH,
 	UNDO_NOT_ALLOWED_AFTER_IO,
 } from "../command/CommandMessages.js";
-import { createDefaultShapeRegistry } from "../host/assemble.js";
+import {
+	createDefaultAttributeRegistry,
+	createDefaultShapeRegistry,
+} from "../host/assemble.js";
+import type { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
 import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
@@ -33,7 +37,10 @@ export class EditorSession {
 	private ioLocked = false;
 	private ioLockedAfterRead = false;
 
-	constructor(private readonly renderer: DocumentRenderer) {}
+	constructor(
+		private readonly renderer: DocumentRenderer,
+		private readonly attributeHandlers: AttributeHandlerRegistry = createDefaultAttributeRegistry(),
+	) {}
 
 	get hasDocument(): boolean {
 		return this.documentStore.hasDocument();
@@ -96,6 +103,7 @@ export class EditorSession {
 				shapeId,
 				attribute,
 				value,
+				this.attributeHandlers,
 			),
 		);
 	}
