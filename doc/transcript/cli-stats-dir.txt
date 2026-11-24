@@ -1,0 +1,7 @@
+# 固定目录上的 stats 与 dir。日志写在目录之外。
+init 800 600
+create rect a 0 0 10 10
+create circle b 1 1 2
+create text c 0 0 "hi"
+stats
+dir

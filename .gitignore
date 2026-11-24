@@ -1,5 +1,7 @@
 node_modules/
+.scratch/
 dist/
 doc/plans/
 *.svg
 !doc/examples/example.svg
+!doc/transcript/other.svg

@@ -1,0 +1,17 @@
+svg-editor 0.1 — type 'help' for commands
+
+svg> init 800 600
+canvas 800x600 created
+svg> create rect a 0 0 10 10
+rect#a created
+svg> create circle b 1 1 2
+circle#b created
+svg> create text c 0 0 "hi"
+text#c created
+svg> stats
+rect: 1  circle: 1  text: 1  (total 3, containers 0)
+svg> dir
+[DIR]  docs
+[DIR]  plugins
+[FILE] demo.svg
+[FILE] package.json

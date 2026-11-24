@@ -14,11 +14,12 @@
 | `src/io`      | 把 SVG 文本读成 `Document`，以及把 `Document` 写成 SVG 文件        |
 | `src/plugin`  | 四个扩展点的接口和注册表                                           |
 | `src/builtin` | 六种内置图形和第一阶段命令，由装配代码注册                                  |
-| `src/host`    | 组合根和插件加载器。`assemble.ts` 只注册内置能力                        |
+| `src/host`    | 组合根和插件加载器。`assemble.ts` 注册内置能力，并用代码装配激活 `stats`。其余可选插件由 `plugins.config.json` 加载 |
 
 
 ```plantuml
 @startuml
+title 重构前
 package cli {
   [Repl]
   [CommandDispatcher]
@@ -67,7 +68,65 @@ ShowFormatter --> Document
 @enduml
 ```
 
-这张图是第一阶段的依赖。当时 `EditorSession` 直接引用 `TreeFormatter` 和 `ShowFormatter`，图中用虚线标出。现在会话只依赖 `DocumentRenderer`，格式化实现留在 `src/cli/CliDocumentRenderer.ts`。
+这张图是第一阶段的依赖。当时 `EditorSession` 直接引用 `TreeFormatter` 和 `ShowFormatter`，图中用虚线标出。
+
+```plantuml
+@startuml
+title 重构后
+package host {
+  [assemble]
+  [loadPlugins]
+}
+package cli {
+  [Repl]
+  [CommandDispatcher]
+  [CliDocumentRenderer]
+}
+package app {
+  [EditorSession]
+  [DocumentRenderer]
+}
+package plugin {
+  [ShapeProvider]
+  [Command]
+  [AttributeHandler]
+  [TreeDecorator]
+  [DirectoryListing]
+}
+package plugins {
+  [stats]
+  [dir]
+  [box]
+  [modified-star]
+  [box-label]
+}
+package model {
+  [Document]
+  [Shape]
+}
+package io {
+  [SvgWriter]
+}
+
+assemble --> stats : 代码装配
+loadPlugins --> dir
+loadPlugins --> box
+loadPlugins --> "modified-star"
+loadPlugins --> "box-label"
+Repl --> CommandDispatcher
+CommandDispatcher --> EditorSession
+EditorSession --> DocumentRenderer
+CliDocumentRenderer ..|> DocumentRenderer
+CliDocumentRenderer --> TreeDecorator
+dir --> DirectoryListing
+box --> Shape
+stats --> Shape
+"box-label" --> TreeDecorator
+"modified-star" --> SvgWriter
+@enduml
+```
+
+重构之后，会话只依赖 `DocumentRenderer`，格式化实现留在 `src/cli/CliDocumentRenderer.ts`。`stats` 由 `assemble.ts` 激活。`dir`、`box`、`modified-star`、`box-type-label` 由加载器按配置动态导入。`dir` 只依赖 `DirectoryListing`。`modified-star` 用 `SvgWriter` 比较当前文档和上次保存的文本。
 
 ### 设计模式的选择
 
@@ -97,16 +156,16 @@ ShowFormatter --> Document
 
 ### 变化点假设
 
-1. **再增加一种图形，尤其是带标题的** `box`**。** 六种内置图形已经是 `ShapeProvider`，由 `registerBuiltinShapes` 装入。`box` 仍未注册，`create box` 仍报 `error: unknown shape type: box (is the plugin loaded?)`。
-2. **再增加命令。** `CommandDispatcher.dispatch` 只查注册表。第一阶段命令由 `registerBuiltinCommands` 装入。`stats` 和 `dir` 仍是未知命令。
+1. **再增加一种图形，尤其是带标题的** `box`**。** 六种内置图形已经是 `ShapeProvider`，由 `registerBuiltinShapes` 装入。`box` 在 `plugins/shape-box`，由 `plugins.config.json` 装入。不加载这个插件时，`create box` 报 `error: unknown shape type: box (is the plugin loaded?)`。
+2. **再增加命令。** `CommandDispatcher.dispatch` 只查注册表。第一阶段命令由 `registerBuiltinCommands` 装入。`stats` 在 `assemble.ts` 里用代码装配激活。`dir` 由配置装配。两条命令都未装入时，执行它们报 `error: unknown command: <name>`。
 3. **图形界面。** 模型不打印提示符，也不读标准输入。会话通过 `DocumentRenderer` 取 `tree` / `show` 的文本，格式化实现留在 `src/cli`。
-4. **SVG 里更多属性或未知标签。** `fill` / `stroke` / `stroke-width` 收在 `PresentationStyle`，六种图形共用。几何属性仍在各个子类里，因为矩形的 `width` 和圆的 `r` 不是同一组字段。读入时不认识的标签直接跳过，不建立通用 XML 树。领域属性走 `AttributeHandler`，默认没有处理器，因此未定义属性仍报 `error: unknown attribute: <attr>`。
+4. **SVG 里更多属性或未知标签。** `fill` / `stroke` / `stroke-width` 收在 `PresentationStyle`，六种图形共用。几何属性仍在各个子类里，因为矩形的 `width` 和圆的 `r` 不是同一组字段。读入时不认识的标签直接跳过，不建立通用 XML 树。领域属性走 `AttributeHandler`。默认没有处理器，因此未定义属性仍报 `error: unknown attribute: <attr>`。装上 `box` 之后，`fill` 和 `label` 由该插件的处理器修改内部矩形和文字。
 
 ## 扩展点清单
 
-四个接口都在 `src/plugin`。注册表只保存接口。可选插件未加载时，下面的缺省行为与第一阶段一致。`box`、`stats`、`dir` 和两种树标签都还没有注册。
+四个接口都在 `src/plugin`。注册表只保存接口。可选插件未加载时，下面的缺省行为与第一阶段一致。当前默认配置装入 `dir`、`box`、`modified-star` 和 `box-type-label`。`stats` 由代码装配装入，不写在配置文件里。
 
-重复注册由对应注册表的 `register` 拒绝，加载器在提交前也会做同样的检查，并丢掉该插件已经暂存的注册。契约说明见 `doc/adr/0001-attribute-handler.md`。
+重复注册由对应注册表的 `register` 拒绝，加载器在提交前也会做同样的检查，并丢掉该插件已经暂存的注册。契约说明见 `doc/adr/0001-attribute-handler.md`、`doc/adr/0002-box-read.md`、`doc/adr/0003-dirty-star.md`。
 
 ### ShapeProvider
 
@@ -115,7 +174,7 @@ ShowFormatter --> Document
 | 接口 | `ShapeProvider`，`src/plugin/ShapeProvider.ts` |
 | 职责 | 按类型名从 CLI 参数创建图形，并按 SVG 标签或 `data-kind` 读回 |
 | 内核调用 | `ShapeRegistry.createFromCliTokens`、`ShapeRegistry.createFromSvgTag`（`src/model/ShapeRegistry.ts`）。`CreateShapeCommand.execute` 走前一个，`SvgReader.parseSvg` 走后一个 |
-| 已有实现 | `RectShapeProvider`、`CircleShapeProvider`、`EllipseShapeProvider`、`LineShapeProvider`、`TextShapeProvider`、`GroupShapeProvider`。`registerBuiltinShapes` 按这个顺序注册 |
+| 已有实现 | `RectShapeProvider`、`CircleShapeProvider`、`EllipseShapeProvider`、`LineShapeProvider`、`TextShapeProvider`、`GroupShapeProvider`。`registerBuiltinShapes` 按这个顺序注册。可选实现是 `BoxShapeProvider`，`typeName` 为 `box` |
 | 禁用可选扩展 | 六种内置图形可以创建和读回。`create box` 返回 `error: unknown shape type: box (is the plugin loaded?)`。未注册的 `data-kind` 按普通 `g` 读入 |
 | 违约 | 同一 `typeName` 再注册：`error: duplicate registration: shapes/<typeName>` |
 
@@ -126,8 +185,8 @@ ShowFormatter --> Document
 | 接口 | `Command`，`src/plugin/Command.ts`。字段是 `name`、`helpLine`、`recordsUndo`、`execute(session, tokens)` |
 | 职责 | 执行一条命令，并提供 help 中的一行。`recordsUndo` 表示成功后是否进入撤销栈；当前栈仍由 `EditorSession.runEdit` 决定 |
 | 内核调用 | `CommandDispatcher.dispatch`（`src/cli/CommandDispatcher.ts`）按 `tokens[0]` 查找。`CommandRegistry.helpText` 按注册顺序拼接非空 `helpLine` |
-| 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit` |
-| 禁用可选扩展 | help 文本与第一阶段逐字节相同。`stats` 和 `dir` 返回 `error: unknown command: <name>` |
+| 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit`。`StatsCommand` 由代码装配追加。`DirCommand` 由配置装配追加 |
+| 禁用可选扩展 | 只用第一阶段命令表时，help 与第一阶段逐字节相同，`stats` 和 `dir` 返回 `error: unknown command: <name>`。默认启动会额外装入 `stats`，help 在 `quit` 之后多出 `stats` 那一行 |
 | 违约 | 同一命令名再注册：`error: duplicate registration: commands/<name>` |
 
 ### AttributeHandler
@@ -137,7 +196,7 @@ ShowFormatter --> Document
 | 接口 | `AttributeHandler`，`src/plugin/AttributeHandler.ts`。`handles(shape, attr)` 不修改文档。`apply` 通过 `AttributeContext.findShape` 取得其他图形 |
 | 职责 | 定义某个属性在某类图形上的修改。一次 `set` 是一个撤销单元 |
 | 内核调用 | `SetAttributeCommand.execute`（`src/command/SetAttributeCommand.ts`）先调用 `AttributeHandlerRegistry.matching` |
-| 已有实现 | 默认装配不注册处理器 |
+| 已有实现 | 默认装配不注册处理器。配置装入 `box` 之后有 `box-attributes`，处理 `fill` 和 `label` |
 | 禁用可选扩展 | 没有处理器命中时走 `Shape.trySetAttribute`。矩形 `fill` 仍按第一阶段修改。未定义属性返回 `error: unknown attribute: <attr>` |
 | 违约 | 两个及以上 `handles` 为真：`error: ambiguous attribute handler: <attr>`，文档不变，不入撤销栈。`apply` 抛错：用执行前的文档快照还原，返回 `error: attribute handler failed: <reason>`，不入撤销栈，也不再落入白名单。重复的处理器名：`error: duplicate registration: attributes/<name>` |
 
@@ -148,9 +207,48 @@ ShowFormatter --> Document
 | 接口 | `TreeDecorator`，`src/plugin/TreeDecorator.ts`。`labelFor` 返回不含前导空格的标签，空字符串表示这一行不加。状态放在装饰器实例字段里 |
 | 职责 | 在 `tree` 每一行行尾追加标签，包括画布首行 |
 | 内核调用 | `TreeFormatter.render`（`src/cli/TreeFormatter.ts`）在拼好原行后追加标签。成功的 `EditorSession.runRead` 和 `EditorSession.runSave` 调用 `onPersisted` |
-| 已有实现 | 默认装配不注册装饰器 |
+| 已有实现 | 默认装配不注册装饰器。配置按顺序装入 `modified-star`、`box-type-label`。同一行先 `*` 再 `(box)` |
 | 禁用可选扩展 | 注册表为空时，`tree` 与第一阶段逐字节相同 |
 | 违约 | 多个装饰器的非空标签按注册顺序用一个空格连接后接到行尾。重复的装饰器名：`error: duplicate registration: decorators/<name>` |
+
+## 两种装配
+
+方式 A 在 `src/host/assemble.ts` 的 `createBuiltinRegistries` 里调用插件的 `activate`。主线上的 `stats` 用这种方式。`box` 的代码装配留在未合并的分支 `demo/box-code-assembly`，用来单独满足「只改装配文件」的差异。
+
+方式 B 只改根目录 `plugins.config.json`。`src/host/loadPlugins.ts` 按数组顺序做动态 `import()`，没有插件名分支。当前配置依次是 `dir`、`box`、`modified-star`、`box-type-label`。
+
+配置是一个对象，字段如下。
+
+| 字段 | 含义 |
+| --- | --- |
+| `plugins` | 插件条目数组。缺这个字段，或 JSON 不合法，输出 `error: invalid plugin config`，然后只保留内置能力和代码装配的 `stats` |
+| `module` | 相对配置文件所在目录的模块路径。文件必须存在。启用的条目缺路径时报 `error: plugin not found` |
+| `enabled` | 缺省为 true。`false` 时跳过该条目，即使 `module` 缺失也不访问文件 |
+| `options` | 对象。加载器把它作为 `activate(ctx, options)` 的第二个参数 |
+
+不带 `--config` 时，读取进程当前目录下的 `plugins.config.json`。`--config <path>` 改用指定文件。
+
+同一份会话分别走两种装配时，插件集合、顺序和初始文件一致，输出逐字节相同。输入在 `doc/transcript/`，只有命令和 `#` 注释。预期输出是同名的 `.out.txt`。
+
+| 输入 | 比较 |
+| --- | --- |
+| `cli-basic.txt` | 关掉可选插件（包括两种树标签）后，输出与 `cli-basic.out.txt` 一致。树的空格公式与 tag `final` 的 `TreeFormatter` 相同。只额外装入 `stats`、或把配置项全部写成 `enabled: false`，这段会话的输出不变 |
+| `cli-box.txt` | 代码装配与配置装配的输出都等于 `cli-box.out.txt`。创建结果是 `box#n1 created`。移动结果是 `g#n2 moved by (0,100)`。`tree` 在第一次 `save` 之前，每一行都带 `*`，`box` 行再接 `(box)` |
+| `cli-stats-dir.txt` | 两种装配的输出都等于 `cli-stats-dir.out.txt`。`dir` 对着内容固定的临时目录，日志写在该目录之外 |
+
+`dir` 的列表格式以样例为准：`[DIR]` 后面两个空格，`[FILE]` 后面一个空格，名称对齐。符号链接和目录联接不跟随目标，显示为 `[FILE]`。
+
+## 目录访问适配器
+
+`dir` 通过适配器访问文件系统。命令逻辑和真实目录读取可以分开测试。
+
+| 角色 | 类型 | 职责 |
+| --- | --- | --- |
+| Target | `DirectoryListing`，`src/plugin/DirectoryListing.ts` | 客户端需要的端口。`list(dir)` 返回名称，以及 `dir` 或 `file` |
+| Adapter | `NodeFsDirectoryListing`，`plugins/command-dir/src/DirPlugin.ts` | 调用 `readdirSync(dir, { withFileTypes: true })`。`isDirectory()` 为目录，其余为文件。不 `stat` 链接目标 |
+| Client | `DirCommand` | 只调用 `DirectoryListing`。过滤 `.` 和 `..`，目录在前、文件在后，各组用 `localeCompare(..., "en")` 排序 |
+
+代码装配 `new DirPlugin(listing).activate(ctx)` 和配置装配的默认导出使用同一个 `DirCommand`、同一个 `DirectoryListing`。替身测试注入假的 `DirectoryListing`。临时目录测试使用 `NodeFsDirectoryListing`。
 
 ## 过程记录
 
@@ -165,6 +263,8 @@ ShowFormatter --> Document
 `set` **的白名单和保存不一致。** 命令能改 rect 的 `stroke`、line 的 `stroke-width`，但 `show` 和写出的 SVG 都丢掉它们；text 不能设 `fill`，rect 不能设 `stroke-width`。测试原先只检查 line 的回显字符串。补上公共外观属性之后，同一条测试同时检查 `show` 和 `SvgWriter` 的文本。
 
 **编组撤销和删除容器曾经是空的。** `group` / `ungroup` / `addto` 的 `undo` 固定返回 `nothing to undo`。删除组再撤销时，组回来了，子孙不在 id 索引里。这三项都补了快照，并用测试检查撤销后的父子关系和 `findById`。
+
+**可选插件分两条装配路径。** `stats` 写在 `assemble.ts` 里。`dir`、`box` 和两种树标签只追加配置。`box` 的代码装配留在 `demo/box-code-assembly`，没有并回主线。`doc/transcript/` 用同一份输入比较两条路径的输出。
 
 ## 一致性自查
 
@@ -184,10 +284,10 @@ ShowFormatter --> Document
 
 功能是否完整，以规格里的命令、错误句和第 6 节会话为准，而不是只看类能否构造。
 
-- 自动化测试：`npm test`。覆盖六种 `create`、`in`、编组与撤销、删除容器后子孙仍能按 id 找到、`tree <id>`、`other.svg` 的根顺序、嵌套 `<g>`、`set` 白名单在 `show` 和 SVG 中的结果、`read` 之后下一次编辑重新允许撤销，以及四个扩展点的缺省行为和插件加载失败。
+- 自动化测试：`npm test`。覆盖六种 `create`、`in`、编组与撤销、删除容器后子孙仍能按 id 找到、`tree <id>`、`other.svg` 的根顺序、嵌套 `<g>`、`set` 白名单在 `show` 和 SVG 中的结果、`read` 之后下一次编辑重新允许撤销，四个扩展点的缺省行为，插件加载失败，以及 `doc/transcript/` 里基础会话、box 会话、`stats`/`dir` 会话的双装配输出。
 - 类型检查：`npm run typecheck` 通过。
-- `Repl` 的标准输入循环没有自动化测试，命令语义由 `CommandDispatcher` 和 `EditorSession` 的测试覆盖。
-- `box` 没有实现测试之外的行为；现有测试只确认它不在内置类型表中。
+- 度量：`npm run metrics` 对比 tag `final` 与 tag `p2`。`p2` 还没打时，脚本对比当前 `HEAD`，结果写在 `docs/metrics/report.md`。
+- `Repl` 的标准输入循环没有自动化测试。会话回放按同一套分词和分发规则生成 `doc/transcript/*.out.txt`。
 
 ## VSCode 扩展
 
