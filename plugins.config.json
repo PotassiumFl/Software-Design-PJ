@@ -8,6 +8,9 @@
     },
     {
       "module": "./plugins/tree-modified-star/src/ModifiedStarPlugin.ts"
+    },
+    {
+      "module": "./plugins/tree-box-label/src/BoxTypeLabelPlugin.ts"
     }
   ]
 }

@@ -48,7 +48,7 @@ describe("box", () => {
 			"box#n1 created",
 		);
 		const tree = dispatcher.dispatch(["tree", "n1"]) ?? "";
-		assert.match(tree, /^g#n1( \*)?\n/);
+		assert.match(tree, /^g#n1 \* \(box\)\n/);
 		assert.match(tree, /rect#n1-rect\s+x=120 y=100 w=160 h=60 fill=#4a90d9/);
 		assert.match(tree, /text#n1-label\s+\(140,135\) "开始"/);
 
