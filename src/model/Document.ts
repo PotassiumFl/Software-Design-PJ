@@ -160,8 +160,13 @@ export class Document {
 
 	addShapeToContainer(containerId: string, shape: Shape): void {
 		const container = this.requireContainer(containerId);
-		this.registerShape(shape);
-		container.addChild(shape);
+		this.registerShapeTree(shape);
+		try {
+			container.addChild(shape);
+		} catch (error) {
+			this.unregisterShapeRecursive(shape);
+			throw error;
+		}
 	}
 
 	insertRootShapeAt(index: number, shape: Shape): void {

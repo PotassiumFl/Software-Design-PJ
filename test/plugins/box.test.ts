@@ -205,6 +205,72 @@ describe("box", () => {
 		}
 	});
 
+	it("rejects an in-clause id clash and indexes both parts", async () => {
+		const dispatcher = await assembled();
+		dispatcher.dispatch(["init"]);
+		dispatcher.dispatch(["create", "g", "outer"]);
+		dispatcher.dispatch(["create", "rect", "n3-rect", "0", "0", "1", "1"]);
+
+		assert.equal(
+			dispatcher.dispatch([
+				"create",
+				"box",
+				"n3",
+				"0",
+				"0",
+				"10",
+				"10",
+				"inner",
+				"in",
+				"outer",
+			]),
+			"error: id already exists: n3-rect",
+		);
+		assert.equal(dispatcher.dispatch(["show", "n3"]), "error: no such shape: n3");
+		assert.equal(dispatcher.dispatch(["show", "n3-label"]), "error: no such shape: n3-label");
+		assert.match(dispatcher.dispatch(["show", "n3-rect"]) ?? "", /x=0 y=0 w=1 h=1/);
+
+		assert.equal(
+			dispatcher.dispatch([
+				"create",
+				"box",
+				"n4",
+				"0",
+				"0",
+				"10",
+				"10",
+				"inner",
+				"in",
+				"outer",
+			]),
+			"box#n4 created in g#outer",
+		);
+		assert.match(dispatcher.dispatch(["show", "n4-rect"]) ?? "", /rect#n4-rect/);
+		assert.match(dispatcher.dispatch(["show", "n4-label"]) ?? "", /text#n4-label/);
+	});
+
+	it("rejects a read that repeats an id and keeps the current document", async () => {
+		const dispatcher = await assembled();
+		dispatcher.dispatch(["init"]);
+		dispatcher.dispatch(["create", "rect", "keep", "0", "0", "1", "1"]);
+		const before = dispatcher.dispatch(["tree"]);
+		const root = await mkdtemp(path.join(os.tmpdir(), "svg-box-dup-"));
+		try {
+			const file = path.join(root, "dup.svg");
+			await writeFile(
+				file,
+				`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
+  <rect id="a" x="0" y="0" width="1" height="1"/>
+  <rect id="a" x="2" y="2" width="1" height="1"/>
+</svg>`,
+			);
+			assert.throws(() => dispatcher.dispatch(["read", file]), /id already exists: a/);
+			assert.equal(dispatcher.dispatch(["tree"]), before);
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
 	it("rejects a broken box file and keeps the current document", async () => {
 		const dispatcher = await assembled();
 		dispatcher.dispatch(["init"]);
