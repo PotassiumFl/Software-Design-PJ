@@ -7,6 +7,7 @@
     "cli": "tsx src/cli/Cli.ts",
     "test": "tsx --test test/**/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p vscode/svg-ext",
+    "metrics": "tsx scripts/metrics.ts",
     "ext": "node scripts/run-svg-ext.mjs"
   },
   "devDependencies": {

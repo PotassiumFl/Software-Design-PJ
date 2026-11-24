@@ -7,12 +7,14 @@
 
 | 目录            | 职责                                                    |
 | ------------- | ----------------------------------------------------- |
-| `src/cli`     | 进程入口、REPL、命令行分词、命令名分发、`help`，以及 `tree` / `show` 的文本格式 |
-| `src/app`     | 编辑会话：当前文档、撤销栈、文档类命令之后的撤销锁                             |
+| `src/cli`     | 进程入口、REPL、命令行分词，以及 `tree` / `show` 的文本格式。命令按注册表分发 |
+| `src/app`     | 编辑会话：当前文档、撤销栈、文档类命令之后的撤销锁。`tree` / `show` 通过注入的渲染端口输出 |
 | `src/command` | 一条用户命令一个类。编辑命令实现 `UndoableCommand`                    |
-| `src/model`   | 画布、图形层次、按 id 索引、类型工厂。图形自己负责平移、缩放、属性、树文案和 SVG 片段       |
+| `src/model`   | 画布、图形层次、按 id 索引。图形自己负责平移、缩放、属性、树文案和 SVG 片段       |
 | `src/io`      | 把 SVG 文本读成 `Document`，以及把 `Document` 写成 SVG 文件        |
-| `src/plugin`  | 后续图形插件的接口 `ShapeProvider`。本阶段不装载，`create box` 仍报未知类型  |
+| `src/plugin`  | 四个扩展点的接口和注册表                                           |
+| `src/builtin` | 六种内置图形和第一阶段命令，由装配代码注册                                  |
+| `src/host`    | 组合根和插件加载器。`assemble.ts` 只注册内置能力                        |
 
 
 ```plantuml
@@ -65,7 +67,7 @@ ShowFormatter --> Document
 @enduml
 ```
 
-虚线是当前违反依赖规则的两条调用，见文末自查。
+这张图是第一阶段的依赖。当时 `EditorSession` 直接引用 `TreeFormatter` 和 `ShowFormatter`，图中用虚线标出。现在会话只依赖 `DocumentRenderer`，格式化实现留在 `src/cli/CliDocumentRenderer.ts`。
 
 ### 设计模式的选择
 
@@ -73,12 +75,7 @@ ShowFormatter --> Document
 
 **Composite。** `Shape` 同时是叶子和容器的操作面：`translate`、`scale`、`trySetAttribute`，以及 `addChild` / `removeChild` / `insertChildAt`。`GroupShape.isComposite()` 为真，平移和缩放转给每个子节点；叶子的容器方法直接拒绝。`move`、`scale`、`delete`、`set` 因此只按 id 找到 `Shape`，不再按矩形、圆、组各写一套命令。
 
-**两处按名字分派，标为待重构。**
-
-1. 命令名 → 处理：`CommandDispatcher` 里的 `if (command === ...)`。注释已标「待重构」。
-2. 类型名 → 类：`ShapeRegistry.createFromCliTokens` 与 `createFromSvgTag`。这是图形工厂，创建 CLI 图形和读入 SVG 元素都走这里。
-
-这两处集中，是为了本阶段能把六种内置类型写完。新增命令或图形类型仍要改这两个类，所以不把它们算作已经插件化。
+命令名和图形类型不再在内核里按名字写分支。调用位置、缺省行为和违约报错见「扩展点清单」。
 
 ### 依赖方向规则
 
@@ -100,12 +97,60 @@ ShowFormatter --> Document
 
 ### 变化点假设
 
-1. **再增加一种图形，尤其是带标题的** `box`**。** 最可能变。留给以后的是 `Shape` 上的统一操作，以及 `ShapeProvider` 这个空接口。本阶段故意不把插件接进 `ShapeRegistry`：作业要求 `create box` 报 `unknown shape type`，内核现在就认识 `box` 会直接违反阶段边界。类型名分派因此仍标为待重构。
-2. **再增加命令。** `CommandDispatcher` 会继续加分支。留了 `EditorCommand` / `UndoableCommand`，新编辑命令可以自己入栈；分发本身没有改成注册表。
-3. **图形界面。** 模型不打印提示符，也不读标准输入。没有为 GUI 再做一层视图模型：本阶段只有一种界面，树和图是 CLI 的排版。真正换界面时，要先拆掉下面自查里的 `app` → `cli` 依赖。
-4. **SVG 里更多属性或未知标签。** `fill` / `stroke` / `stroke-width` 收在 `PresentationStyle`，六种图形共用。几何属性仍在各个子类里，因为矩形的 `width` 和圆的 `r` 不是同一组字段。读入时不认识的标签直接跳过，不建立通用 XML 树。本阶段文件只需要这六种元素，通用 DOM 会把「保持兄弟顺序」和「嵌套组」两件已经出过错的事再做一遍。
+1. **再增加一种图形，尤其是带标题的** `box`**。** 六种内置图形已经是 `ShapeProvider`，由 `registerBuiltinShapes` 装入。`box` 仍未注册，`create box` 仍报 `error: unknown shape type: box (is the plugin loaded?)`。
+2. **再增加命令。** `CommandDispatcher.dispatch` 只查注册表。第一阶段命令由 `registerBuiltinCommands` 装入。`stats` 和 `dir` 仍是未知命令。
+3. **图形界面。** 模型不打印提示符，也不读标准输入。会话通过 `DocumentRenderer` 取 `tree` / `show` 的文本，格式化实现留在 `src/cli`。
+4. **SVG 里更多属性或未知标签。** `fill` / `stroke` / `stroke-width` 收在 `PresentationStyle`，六种图形共用。几何属性仍在各个子类里，因为矩形的 `width` 和圆的 `r` 不是同一组字段。读入时不认识的标签直接跳过，不建立通用 XML 树。领域属性走 `AttributeHandler`，默认没有处理器，因此未定义属性仍报 `error: unknown attribute: <attr>`。
 
+## 扩展点清单
 
+四个接口都在 `src/plugin`。注册表只保存接口。可选插件未加载时，下面的缺省行为与第一阶段一致。`box`、`stats`、`dir` 和两种树标签都还没有注册。
+
+重复注册由对应注册表的 `register` 拒绝，加载器在提交前也会做同样的检查，并丢掉该插件已经暂存的注册。契约说明见 `doc/adr/0001-attribute-handler.md`。
+
+### ShapeProvider
+
+| 项 | 内容 |
+| --- | --- |
+| 接口 | `ShapeProvider`，`src/plugin/ShapeProvider.ts` |
+| 职责 | 按类型名从 CLI 参数创建图形，并按 SVG 标签或 `data-kind` 读回 |
+| 内核调用 | `ShapeRegistry.createFromCliTokens`、`ShapeRegistry.createFromSvgTag`（`src/model/ShapeRegistry.ts`）。`CreateShapeCommand.execute` 走前一个，`SvgReader.parseSvg` 走后一个 |
+| 已有实现 | `RectShapeProvider`、`CircleShapeProvider`、`EllipseShapeProvider`、`LineShapeProvider`、`TextShapeProvider`、`GroupShapeProvider`。`registerBuiltinShapes` 按这个顺序注册 |
+| 禁用可选扩展 | 六种内置图形可以创建和读回。`create box` 返回 `error: unknown shape type: box (is the plugin loaded?)`。未注册的 `data-kind` 按普通 `g` 读入 |
+| 违约 | 同一 `typeName` 再注册：`error: duplicate registration: shapes/<typeName>` |
+
+### Command
+
+| 项 | 内容 |
+| --- | --- |
+| 接口 | `Command`，`src/plugin/Command.ts`。字段是 `name`、`helpLine`、`recordsUndo`、`execute(session, tokens)` |
+| 职责 | 执行一条命令，并提供 help 中的一行。`recordsUndo` 表示成功后是否进入撤销栈；当前栈仍由 `EditorSession.runEdit` 决定 |
+| 内核调用 | `CommandDispatcher.dispatch`（`src/cli/CommandDispatcher.ts`）按 `tokens[0]` 查找。`CommandRegistry.helpText` 按注册顺序拼接非空 `helpLine` |
+| 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit` |
+| 禁用可选扩展 | help 文本与第一阶段逐字节相同。`stats` 和 `dir` 返回 `error: unknown command: <name>` |
+| 违约 | 同一命令名再注册：`error: duplicate registration: commands/<name>` |
+
+### AttributeHandler
+
+| 项 | 内容 |
+| --- | --- |
+| 接口 | `AttributeHandler`，`src/plugin/AttributeHandler.ts`。`handles(shape, attr)` 不修改文档。`apply` 通过 `AttributeContext.findShape` 取得其他图形 |
+| 职责 | 定义某个属性在某类图形上的修改。一次 `set` 是一个撤销单元 |
+| 内核调用 | `SetAttributeCommand.execute`（`src/command/SetAttributeCommand.ts`）先调用 `AttributeHandlerRegistry.matching` |
+| 已有实现 | 默认装配不注册处理器 |
+| 禁用可选扩展 | 没有处理器命中时走 `Shape.trySetAttribute`。矩形 `fill` 仍按第一阶段修改。未定义属性返回 `error: unknown attribute: <attr>` |
+| 违约 | 两个及以上 `handles` 为真：`error: ambiguous attribute handler: <attr>`，文档不变，不入撤销栈。`apply` 抛错：用执行前的文档快照还原，返回 `error: attribute handler failed: <reason>`，不入撤销栈，也不再落入白名单。重复的处理器名：`error: duplicate registration: attributes/<name>` |
+
+### TreeDecorator
+
+| 项 | 内容 |
+| --- | --- |
+| 接口 | `TreeDecorator`，`src/plugin/TreeDecorator.ts`。`labelFor` 返回不含前导空格的标签，空字符串表示这一行不加。状态放在装饰器实例字段里 |
+| 职责 | 在 `tree` 每一行行尾追加标签，包括画布首行 |
+| 内核调用 | `TreeFormatter.render`（`src/cli/TreeFormatter.ts`）在拼好原行后追加标签。成功的 `EditorSession.runRead` 和 `EditorSession.runSave` 调用 `onPersisted` |
+| 已有实现 | 默认装配不注册装饰器 |
+| 禁用可选扩展 | 注册表为空时，`tree` 与第一阶段逐字节相同 |
+| 违约 | 多个装饰器的非空标签按注册顺序用一个空格连接后接到行尾。重复的装饰器名：`error: duplicate registration: decorators/<name>` |
 
 ## 过程记录
 
@@ -125,29 +170,21 @@ ShowFormatter --> Document
 
 **模块划分。** 与本节方案一致。和早期计划 `doc/plans/lab1_00_总览与架构.md` 有两处修订，都已经反映在上表里：读写目录由计划中的 `src/svg` 定为 `src/io`；`CommandHistory` 放在 `app`，因为它是会话的栈，不是一条命令。
 
-**依赖方向。** `model`、`command`、`io` 没有依赖 `cli`。抽样如下。
+**依赖方向。** `model` 没有依赖 `cli`。`EditorSession` 也不再引用 `TreeFormatter` 或 `ShowFormatter`。抽样如下。
 
 - `src/model/Document.ts` 只引用 `Shape`。
 - `src/command/MoveShapeCommand.ts` 只引用 `DocumentStore` 和命令接口。
 - `src/io/SvgWriter.ts` 只引用 `Document`，写出时调用 `Shape.serializeSvg`。
+- `src/cli/CommandDispatcher.ts` 只引用会话、内置命令装配和 `CommandRegistry`。
+- `src/app/EditorSession.ts` 通过构造函数收到 `DocumentRenderer`。`src/cli/CliDocumentRenderer.ts` 再调用两个格式化器。
 
-有三处不符合上表，都是待处理项：
-
-
-| 位置                                            | 实际依赖                                    | 问题                           |
-| --------------------------------------------- | --------------------------------------- | ---------------------------- |
-| `src/app/EditorSession.ts`                    | `cli/TreeFormatter`、`cli/ShowFormatter` | `app` 依赖 `cli`，方向反了          |
-| `src/cli/TreeFormatter.ts`、`ShowFormatter.ts` | `model/Document`、`Shape`                | `cli` 越过 `app` 直接读模型         |
-| `src/cli/CommandDispatcher.ts`                | `command/CommandMessages`               | `cli` 越过 `app` 直接引用命令模块的错误文案 |
-
-
-前两处是一件事：会话自己把文档格式化成 CLI 文本。第三处只为一句 `error: invalid arguments`。
+格式化器仍直接读取 `Document` 和 `Shape`，用来生成 CLI 文本。这是展示层的读取，会话不把 `cli` 引进来。
 
 ## 质量保证手段
 
 功能是否完整，以规格里的命令、错误句和第 6 节会话为准，而不是只看类能否构造。
 
-- 自动化测试：`npm test`（Node 内置测试，151 项通过）。覆盖六种 `create`、`in`、编组与撤销、删除容器后子孙仍能按 id 找到、`tree <id>`、`other.svg` 的根顺序、嵌套 `<g>`、`set` 白名单在 `show` 和 SVG 中的结果、`read` 之后下一次编辑重新允许撤销。
+- 自动化测试：`npm test`。覆盖六种 `create`、`in`、编组与撤销、删除容器后子孙仍能按 id 找到、`tree <id>`、`other.svg` 的根顺序、嵌套 `<g>`、`set` 白名单在 `show` 和 SVG 中的结果、`read` 之后下一次编辑重新允许撤销，以及四个扩展点的缺省行为和插件加载失败。
 - 类型检查：`npm run typecheck` 通过。
 - `Repl` 的标准输入循环没有自动化测试，命令语义由 `CommandDispatcher` 和 `EditorSession` 的测试覆盖。
 - `box` 没有实现测试之外的行为；现有测试只确认它不在内置类型表中。
