@@ -26,13 +26,14 @@ import type { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
 import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
+import { ShapeRegistry } from "../model/ShapeRegistry.js";
 import path from "node:path";
 
 import type { DocumentRenderer } from "./DocumentRenderer.js";
 
 export class EditorSession {
 	private readonly documentStore = new DocumentStore();
-	private readonly shapeRegistry = createDefaultShapeRegistry();
+	private readonly shapeRegistry: ShapeRegistry;
 	private readonly commandHistory = new CommandHistory();
 	/** Path from the last successful read or explicit save (for bare `save`). */
 	private lastSavePath: string | null = null;
@@ -43,7 +44,10 @@ export class EditorSession {
 		private readonly renderer: DocumentRenderer,
 		private readonly attributeHandlers: AttributeHandlerRegistry = createDefaultAttributeRegistry(),
 		private readonly treeDecorators: TreeDecoratorRegistry = createDefaultTreeDecoratorRegistry(),
-	) {}
+		shapeRegistry: ShapeRegistry = createDefaultShapeRegistry(),
+	) {
+		this.shapeRegistry = shapeRegistry;
+	}
 
 	get hasDocument(): boolean {
 		return this.documentStore.hasDocument();

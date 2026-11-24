@@ -4,14 +4,19 @@ import { stdin as input, stdout as output } from "node:process";
 import { CommandDispatcher } from "./CommandDispatcher.js";
 import { CommandLineTokenizer } from "./CommandLineTokenizer.js";
 import { createEditorSession } from "./createSession.js";
+import { createDefaultCommandRegistry } from "../builtin/registerCommands.js";
+import type { CommandRegistry } from "../plugin/CommandRegistry.js";
 
 const BANNER = "svg-editor 0.1 — type 'help' for commands";
 
 export class Repl {
 	private readonly dispatcher: CommandDispatcher;
 
-	constructor(session = createEditorSession()) {
-		this.dispatcher = new CommandDispatcher(session);
+	constructor(
+		session = createEditorSession(),
+		commands: CommandRegistry = createDefaultCommandRegistry(),
+	) {
+		this.dispatcher = new CommandDispatcher(session, commands);
 	}
 
 	async run(): Promise<void> {

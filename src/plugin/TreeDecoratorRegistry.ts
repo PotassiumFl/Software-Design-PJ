@@ -15,6 +15,10 @@ export class TreeDecoratorRegistry {
 		this.decorators.push(decorator);
 	}
 
+	has(name: string): boolean {
+		return this.byName.has(name);
+	}
+
 	list(): readonly TreeDecorator[] {
 		return this.decorators;
 	}

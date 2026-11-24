@@ -1,16 +1,18 @@
 import { EditorSession } from "../app/EditorSession.js";
 import {
-	createDefaultAttributeRegistry,
-	createDefaultTreeDecoratorRegistry,
+	createBuiltinRegistries,
+	type HostRegistries,
 } from "../host/assemble.js";
 
 import { CliDocumentRenderer } from "./CliDocumentRenderer.js";
 
-export function createEditorSession(): EditorSession {
-	const treeDecorators = createDefaultTreeDecoratorRegistry();
+export function createEditorSession(
+	registries: HostRegistries = createBuiltinRegistries(),
+): EditorSession {
 	return new EditorSession(
-		new CliDocumentRenderer(treeDecorators),
-		createDefaultAttributeRegistry(),
-		treeDecorators,
+		new CliDocumentRenderer(registries.decorators),
+		registries.attributes,
+		registries.decorators,
+		registries.shapes,
 	);
 }

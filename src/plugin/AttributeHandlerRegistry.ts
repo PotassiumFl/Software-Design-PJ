@@ -17,6 +17,10 @@ export class AttributeHandlerRegistry {
 		this.handlers.push(handler);
 	}
 
+	has(name: string): boolean {
+		return this.byName.has(name);
+	}
+
 	matching(shape: Shape, attr: string): AttributeHandler[] {
 		return this.handlers.filter((handler) => handler.handles(shape, attr));
 	}
