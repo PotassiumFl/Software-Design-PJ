@@ -38,6 +38,13 @@ export class GroupCommand implements UndoableCommand {
 			members.push(shape);
 		}
 
+		for (const member of members) {
+			const parent = document.findParentContainer(member);
+			if (parent && !parent.canDetachChild(member)) {
+				return `error: cannot detach child: ${member.id}`;
+			}
+		}
+
 		for (const memberId of this.memberIds) {
 			for (const otherId of this.memberIds) {
 				if (

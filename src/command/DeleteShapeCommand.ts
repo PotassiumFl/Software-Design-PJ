@@ -28,7 +28,14 @@ export class DeleteShapeCommand implements UndoableCommand {
 		const type = shape.typeLabel();
 		const parent = document.findParentContainer(shape);
 		const index = document.getShapeIndexInParent(shape, parent);
-		document.removeShape(this.shapeId);
+		try {
+			document.removeShape(this.shapeId);
+		} catch (error) {
+			if (isDetachRefusal(error)) {
+				return `error: ${error.message}`;
+			}
+			throw error;
+		}
 
 		this.deleted = { shape, parent, index, type };
 		return `${type}#${this.shapeId} deleted`;
@@ -50,4 +57,11 @@ export class DeleteShapeCommand implements UndoableCommand {
 	redo(): string {
 		return this.execute();
 	}
+}
+
+function isDetachRefusal(error: unknown): error is Error {
+	return (
+		error instanceof Error &&
+		error.message.startsWith("cannot detach child:")
+	);
 }

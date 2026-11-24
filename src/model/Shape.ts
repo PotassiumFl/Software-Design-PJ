@@ -32,6 +32,16 @@ export abstract class Shape {
 		return false;
 	}
 
+	/** 复合图形是否允许 ungroup。插件可拒绝以保住内部结构。 */
+	canUngroup(): boolean {
+		return true;
+	}
+
+	/** 是否允许把这个子节点删掉或移到别处。 */
+	canDetachChild(_child: Shape): boolean {
+		return true;
+	}
+
 	getChildShapes(): readonly Shape[] {
 		return [];
 	}

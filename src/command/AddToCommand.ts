@@ -38,7 +38,18 @@ export class AddToCommand implements UndoableCommand {
 			index: document.getShapeIndexInParent(shape, parent),
 		};
 
-		document.reparentExistingShapeToContainer(this.containerId, shape);
+		try {
+			document.reparentExistingShapeToContainer(this.containerId, shape);
+		} catch (error) {
+			this.previousPlacement = undefined;
+			if (
+				error instanceof Error &&
+				error.message.startsWith("cannot detach child:")
+			) {
+				return `error: ${error.message}`;
+			}
+			throw error;
+		}
 		const type = shape.typeLabel();
 		return `${type}#${this.shapeId} added to g#${this.containerId}`;
 	}

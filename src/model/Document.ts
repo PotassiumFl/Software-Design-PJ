@@ -118,6 +118,7 @@ export class Document {
 		if (!shape) {
 			throw new Error(`no such shape: ${id}`);
 		}
+		this.assertCanDetach(shape);
 		this.detachShape(shape);
 		this.unregisterShapeRecursive(shape);
 	}
@@ -181,6 +182,7 @@ export class Document {
 	}
 
 	reparentExistingShapeToContainer(containerId: string, shape: Shape): void {
+		this.assertCanDetach(shape);
 		const container = this.requireContainer(containerId);
 		this.detachShape(shape);
 		container.addChild(shape);
@@ -193,6 +195,9 @@ export class Document {
 		}
 		if (!group.isComposite()) {
 			throw new Error(`not a container: ${groupId}`);
+		}
+		if (!group.canUngroup()) {
+			throw new Error(`cannot ungroup composite shape: ${groupId}`);
 		}
 
 		const parent = this.findParentContainer(group);
@@ -208,6 +213,13 @@ export class Document {
 		}
 		this.shapesById.delete(group.id);
 		return children.length;
+	}
+
+	private assertCanDetach(shape: Shape): void {
+		const parent = this.findParentContainer(shape);
+		if (parent && !parent.canDetachChild(shape)) {
+			throw new Error(`cannot detach child: ${shape.id}`);
+		}
 	}
 
 	private requireContainer(containerId: string): Shape {

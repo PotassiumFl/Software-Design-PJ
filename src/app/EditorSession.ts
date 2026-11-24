@@ -19,8 +19,10 @@ import {
 import {
 	createDefaultAttributeRegistry,
 	createDefaultShapeRegistry,
+	createDefaultTreeDecoratorRegistry,
 } from "../host/assemble.js";
 import type { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
+import type { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
 import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
@@ -40,6 +42,7 @@ export class EditorSession {
 	constructor(
 		private readonly renderer: DocumentRenderer,
 		private readonly attributeHandlers: AttributeHandlerRegistry = createDefaultAttributeRegistry(),
+		private readonly treeDecorators: TreeDecoratorRegistry = createDefaultTreeDecoratorRegistry(),
 	) {}
 
 	get hasDocument(): boolean {
@@ -211,6 +214,7 @@ export class EditorSession {
 		this.commandHistory.clear();
 		this.lastSavePath = filePath;
 		this.markIoCommand(true);
+		this.notifyTreePersisted();
 
 		const baseName = path.basename(filePath);
 		const summary = `read ${baseName} (${result.elementCount} elements)`;
@@ -242,6 +246,7 @@ export class EditorSession {
 
 		this.lastSavePath = targetPath;
 		this.markIoCommand(false);
+		this.notifyTreePersisted();
 		const count = this.documentStore.getDocument().countElements();
 		return `saved to ${baseName} (${count} elements)`;
 	}
@@ -252,6 +257,13 @@ export class EditorSession {
 			this.clearIoLockAfterEdit();
 		}
 		return result;
+	}
+
+	private notifyTreePersisted(): void {
+		const document = this.documentStore.getDocument();
+		for (const decorator of this.treeDecorators.list()) {
+			decorator.onPersisted?.(document);
+		}
 	}
 
 	private markIoCommand(afterRead: boolean): void {
