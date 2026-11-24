@@ -11,6 +11,9 @@ describe("ShapeProvider (G S25)", () => {
 			create(_tokens: string[]) {
 				return { ok: false as const, message: "not implemented in lab1" };
 			},
+			createFromSvg(id): never {
+				throw new Error(`not implemented: ${id}`);
+			},
 		};
 
 		assert.equal(provider.typeName, "box");

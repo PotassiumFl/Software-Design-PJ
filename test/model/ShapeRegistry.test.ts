@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ShapeRegistry } from "../../src/model/ShapeRegistry.js";
+import { createDefaultShapeRegistry } from "../../src/host/assemble.js";
 
 describe("ShapeRegistry", () => {
 	const BUILTIN_TYPES = [
@@ -15,13 +15,13 @@ describe("ShapeRegistry", () => {
 
 	for (const type of BUILTIN_TYPES) {
 		it(`registers builtin type ${type}`, () => {
-			const registry = new ShapeRegistry();
+			const registry = createDefaultShapeRegistry();
 			assert.equal(registry.isKnownType(type), true);
 		});
 	}
 
 	it("rejects unknown types with assignment message", () => {
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		assert.equal(
 			registry.unknownTypeMessage("box"),
 			"error: unknown shape type: box (is the plugin loaded?)",

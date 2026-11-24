@@ -5,7 +5,7 @@ import { INVALID_ARGUMENTS } from "../../src/command/CommandMessages.js";
 import { CreateShapeCommand } from "../../src/command/CreateShapeCommand.js";
 import { Document } from "../../src/model/Document.js";
 import { DocumentStore } from "../../src/model/DocumentStore.js";
-import { ShapeRegistry } from "../../src/model/ShapeRegistry.js";
+import { createDefaultShapeRegistry } from "../../src/host/assemble.js";
 import { TextShape } from "../../src/model/TextShape.js";
 
 function storeWithDocument(): DocumentStore {
@@ -19,7 +19,7 @@ describe("CreateShapeCommand", () => {
 		const store = storeWithDocument();
 		const command = new CreateShapeCommand(
 			store,
-			new ShapeRegistry(),
+			createDefaultShapeRegistry(),
 			["rect", "bg", "0", "0", "100", "50", "#ffffff"],
 		);
 
@@ -29,7 +29,7 @@ describe("CreateShapeCommand", () => {
 
 	it("returns unknown shape type for box", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"box",
 			"n1",
 			"0",
@@ -47,7 +47,7 @@ describe("CreateShapeCommand", () => {
 
 	it("returns error for incomplete rect arguments", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"rect",
 			"r1",
 			"0",
@@ -59,7 +59,7 @@ describe("CreateShapeCommand", () => {
 
 	it("returns id already exists when id is taken", () => {
 		const store = storeWithDocument();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		new CreateShapeCommand(store, registry, [
 			"rect",
 			"r1",
@@ -84,7 +84,7 @@ describe("CreateShapeCommand", () => {
 describe("CreateShapeCommand builtin leaf shapes", () => {
 	it("creates circle and returns summary", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"circle",
 			"c1",
 			"100",
@@ -99,7 +99,7 @@ describe("CreateShapeCommand builtin leaf shapes", () => {
 
 	it("creates ellipse and returns summary", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"ellipse",
 			"e1",
 			"1",
@@ -113,7 +113,7 @@ describe("CreateShapeCommand builtin leaf shapes", () => {
 
 	it("creates line and returns summary", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"line",
 			"arrow1",
 			"280",
@@ -128,7 +128,7 @@ describe("CreateShapeCommand builtin leaf shapes", () => {
 
 	it("creates text and returns summary", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"text",
 			"title",
 			"20",
@@ -146,7 +146,7 @@ describe("CreateShapeCommand builtin leaf shapes", () => {
 describe("CreateShapeCommand groups", () => {
 	it("creates empty group at root", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"g",
 			"flowchart",
 		]);
@@ -157,7 +157,7 @@ describe("CreateShapeCommand groups", () => {
 
 	it("returns invalid arguments when group id is missing", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), ["g"]);
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), ["g"]);
 
 		assert.equal(command.execute(), INVALID_ARGUMENTS);
 	});
@@ -166,7 +166,7 @@ describe("CreateShapeCommand groups", () => {
 describe("CreateShapeCommand in container", () => {
 	it("creates rect inside group with in clause", () => {
 		const store = storeWithDocument();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		new CreateShapeCommand(store, registry, ["g", "node1"]).execute();
 
 		const command = new CreateShapeCommand(store, registry, [
@@ -186,7 +186,7 @@ describe("CreateShapeCommand in container", () => {
 
 	it("creates nested group with in clause", () => {
 		const store = storeWithDocument();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		new CreateShapeCommand(store, registry, ["g", "flowchart"]).execute();
 
 		assert.equal(
@@ -202,7 +202,7 @@ describe("CreateShapeCommand in container", () => {
 
 	it("creates text inside group", () => {
 		const store = storeWithDocument();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		new CreateShapeCommand(store, registry, ["g", "node1"]).execute();
 
 		assert.equal(
@@ -221,7 +221,7 @@ describe("CreateShapeCommand in container", () => {
 
 	it("returns no such container when parent is missing", () => {
 		const store = storeWithDocument();
-		const command = new CreateShapeCommand(store, new ShapeRegistry(), [
+		const command = new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 			"rect",
 			"r1",
 			"0",
@@ -238,7 +238,7 @@ describe("CreateShapeCommand in container", () => {
 
 	it("returns not a container when parent is a leaf", () => {
 		const store = storeWithDocument();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 		new CreateShapeCommand(store, registry, [
 			"rect",
 			"start",

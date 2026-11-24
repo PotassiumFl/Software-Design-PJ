@@ -16,17 +16,17 @@ import {
 	NO_SAVE_PATH,
 	UNDO_NOT_ALLOWED_AFTER_IO,
 } from "../command/CommandMessages.js";
+import { createDefaultShapeRegistry } from "../host/assemble.js";
 import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
-import { ShapeRegistry } from "../model/ShapeRegistry.js";
 import { ShowFormatter } from "../cli/ShowFormatter.js";
 import { TreeFormatter } from "../cli/TreeFormatter.js";
 import path from "node:path";
 
 export class EditorSession {
 	private readonly documentStore = new DocumentStore();
-	private readonly shapeRegistry = new ShapeRegistry();
+	private readonly shapeRegistry = createDefaultShapeRegistry();
 	private readonly commandHistory = new CommandHistory();
 	/** Path from the last successful read or explicit save (for bare `save`). */
 	private lastSavePath: string | null = null;
@@ -192,7 +192,7 @@ export class EditorSession {
 	}
 
 	runRead(filePath: string): string {
-		const result = SvgReader.readFile(filePath);
+		const result = SvgReader.readFile(filePath, this.shapeRegistry);
 		if (result.error) {
 			return result.error;
 		}

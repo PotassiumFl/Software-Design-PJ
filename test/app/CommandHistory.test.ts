@@ -7,7 +7,7 @@ import { MoveShapeCommand } from "../../src/command/MoveShapeCommand.js";
 import { CircleShape } from "../../src/model/CircleShape.js";
 import { Document } from "../../src/model/Document.js";
 import { DocumentStore } from "../../src/model/DocumentStore.js";
-import { ShapeRegistry } from "../../src/model/ShapeRegistry.js";
+import { createDefaultShapeRegistry } from "../../src/host/assemble.js";
 
 function storeWithCircle(): DocumentStore {
 	const store = new DocumentStore();
@@ -24,7 +24,7 @@ describe("CommandHistory", () => {
 		const history = new CommandHistory();
 
 		history.execute(
-			new CreateShapeCommand(store, new ShapeRegistry(), [
+			new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 				"rect",
 				"bg",
 				"0",
@@ -45,7 +45,7 @@ describe("CommandHistory", () => {
 		const history = new CommandHistory();
 
 		history.execute(
-			new CreateShapeCommand(store, new ShapeRegistry(), [
+			new CreateShapeCommand(store, createDefaultShapeRegistry(), [
 				"circle",
 				"c1",
 				"100",
@@ -61,7 +61,7 @@ describe("CommandHistory", () => {
 	it("clears redo stack when a new edit runs after undo", () => {
 		const store = storeWithCircle();
 		const history = new CommandHistory();
-		const registry = new ShapeRegistry();
+		const registry = createDefaultShapeRegistry();
 
 		history.execute(
 			new MoveShapeCommand(store, "c1", 30, 0),

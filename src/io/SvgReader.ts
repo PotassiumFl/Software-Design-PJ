@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { XMLParser } from "fast-xml-parser";
 
+import { createDefaultShapeRegistry } from "../host/assemble.js";
 import { Document } from "../model/Document.js";
 import type { Shape } from "../model/Shape.js";
 import {
@@ -22,9 +23,10 @@ export type SvgReadResult = {
 type ParsedNode = Record<string, unknown>;
 
 export class SvgReader {
-	private static readonly registry = new ShapeRegistry();
-
-	static readFile(filePath: string): SvgReadResult {
+	static readFile(
+		filePath: string,
+		registry: ShapeRegistry = createDefaultShapeRegistry(),
+	): SvgReadResult {
 		const baseName = path.basename(filePath);
 		let raw: string;
 		try {
@@ -37,10 +39,13 @@ export class SvgReader {
 			};
 		}
 
-		return SvgReader.parseSvg(raw);
+		return SvgReader.parseSvg(raw, registry);
 	}
 
-	static parseSvg(raw: string): SvgReadResult {
+	static parseSvg(
+		raw: string,
+		registry: ShapeRegistry = createDefaultShapeRegistry(),
+	): SvgReadResult {
 		const parser = new XMLParser({
 			ignoreAttributes: false,
 			attributeNamePrefix: "@_",
@@ -70,6 +75,7 @@ export class SvgReader {
 			SvgSnippetParser.extractSvgInnerContent(raw),
 			warnings,
 			idCounters,
+			registry,
 		);
 
 		return {
@@ -84,9 +90,15 @@ export class SvgReader {
 		content: string,
 		warnings: string[],
 		idCounters: Map<string, number>,
+		registry: ShapeRegistry,
 	): void {
 		for (const snippet of SvgSnippetParser.extractDirectChildSnippets(content)) {
-			const shape = SvgReader.parseSnippet(snippet, warnings, idCounters);
+			const shape = SvgReader.parseSnippet(
+				snippet,
+				warnings,
+				idCounters,
+				registry,
+			);
 			if (!shape) {
 				continue;
 			}
@@ -99,9 +111,15 @@ export class SvgReader {
 		content: string,
 		warnings: string[],
 		idCounters: Map<string, number>,
+		registry: ShapeRegistry,
 	): void {
 		for (const snippet of SvgSnippetParser.extractDirectChildSnippets(content)) {
-			const shape = SvgReader.parseSnippet(snippet, warnings, idCounters);
+			const shape = SvgReader.parseSnippet(
+				snippet,
+				warnings,
+				idCounters,
+				registry,
+			);
 			if (!shape) {
 				continue;
 			}
@@ -113,6 +131,7 @@ export class SvgReader {
 		snippet: string,
 		warnings: string[],
 		idCounters: Map<string, number>,
+		registry: ShapeRegistry,
 	): Shape | null {
 		const tag = SvgSnippetParser.tagNameFromSnippet(snippet);
 		if (!tag) {
@@ -147,7 +166,7 @@ export class SvgReader {
 					: String(node["#text"] ?? ""),
 		};
 
-		const shape = SvgReader.registry.createFromSvgTag(tag, id, attrs);
+		const shape = registry.createFromSvgTag(tag, id, attrs);
 		if (!shape) {
 			return null;
 		}
@@ -158,6 +177,7 @@ export class SvgReader {
 				SvgSnippetParser.innerContentFromGroupSnippet(snippet),
 				warnings,
 				idCounters,
+				registry,
 			);
 		}
 
