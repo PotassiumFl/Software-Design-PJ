@@ -1,0 +1,17 @@
+{
+	"version": "0.2.0",
+	"configurations": [
+		{
+			"name": "Run SVG Extension",
+			"type": "extensionHost",
+			"request": "launch",
+			"runtimeExecutable": "${execPath}",
+			"args": [
+				"--extensionDevelopmentPath=${workspaceFolder}/vscode/svg-ext",
+				"${workspaceFolder}"
+			],
+			"outFiles": ["${workspaceFolder}/vscode/svg-ext/dist/**/*.js"],
+			"preLaunchTask": "compile-svg-ext"
+		}
+	]
+}

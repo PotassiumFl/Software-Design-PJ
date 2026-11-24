@@ -6,10 +6,12 @@
   "scripts": {
     "cli": "tsx src/cli/Cli.ts",
     "test": "tsx --test test/**/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p vscode/svg-ext",
+    "ext": "node scripts/run-svg-ext.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/vscode": "^1.95.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },

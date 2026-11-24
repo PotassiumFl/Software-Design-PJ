@@ -11,5 +11,6 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  "exclude": ["node_modules", "dist", "vscode/svg-ext/dist"]
 }
