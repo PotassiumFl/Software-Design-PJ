@@ -58,6 +58,14 @@ export class EditorSession {
 		return this.documentStore.getDocument().getRootShapes();
 	}
 
+	editCount(): number {
+		return this.commandHistory.committedCount();
+	}
+
+	revertNewestEdits(count: number): void {
+		this.commandHistory.discardNewest(count);
+	}
+
 	noDocumentMessage(): string {
 		return "error: no document. use 'init' or 'read' first";
 	}

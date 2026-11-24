@@ -20,6 +20,12 @@ export class CommandDispatcher {
 		if (command === undefined) {
 			return `error: unknown command: ${name}`;
 		}
-		return command.execute(this.session, tokens);
+		const mark = this.session.editCount();
+		const result = command.execute(this.session, tokens);
+		const extra = this.session.editCount() - mark;
+		if (!command.recordsUndo && extra > 0) {
+			this.session.revertNewestEdits(extra);
+		}
+		return result;
 	}
 }
