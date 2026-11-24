@@ -5,6 +5,9 @@
     },
     {
       "module": "./plugins/shape-box/src/BoxPlugin.ts"
+    },
+    {
+      "module": "./plugins/tree-modified-star/src/ModifiedStarPlugin.ts"
     }
   ]
 }
