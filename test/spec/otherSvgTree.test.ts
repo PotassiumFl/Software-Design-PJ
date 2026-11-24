@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
-import { EditorSession } from "../../src/app/EditorSession.js";
+import { createEditorSession } from "../../src/cli/createSession.js";
 
 const fixturesDir = path.join(
 	path.dirname(fileURLToPath(import.meta.url)),
@@ -21,7 +21,7 @@ const EXPECTED_ROOT_SHAPE_SNIPPETS = [
 
 describe("phase_cli_1 other.svg tree (defect gap §2)", () => {
 	it("renders section 6 root shapes in file order", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runRead(path.join(fixturesDir, "other.svg"));
 
 		const tree = session.runTree();

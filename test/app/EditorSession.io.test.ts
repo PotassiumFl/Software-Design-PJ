@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 import { NO_SAVE_PATH } from "../../src/command/CommandMessages.js";
-import { EditorSession } from "../../src/app/EditorSession.js";
+import { createEditorSession } from "../../src/cli/createSession.js";
 
 const IO_LOCK = "error: undo not allowed after io command";
 
@@ -17,7 +17,7 @@ const fixturesDir = path.join(
 
 describe("EditorSession IO lock (G S22)", () => {
 	it("blocks undo and redo after save", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runInit();
 		session.runCreate(["rect", "r1", "0", "0", "10", "10"]);
 		session.runSave(path.join(os.tmpdir(), "unused-demo.svg"));
@@ -27,7 +27,7 @@ describe("EditorSession IO lock (G S22)", () => {
 	});
 
 	it("allows undo again after a new edit following save", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runInit();
 		session.runCreate(["rect", "r1", "0", "0", "10", "10"]);
 		session.runSave(path.join(os.tmpdir(), "unused-demo.svg"));
@@ -37,7 +37,7 @@ describe("EditorSession IO lock (G S22)", () => {
 	});
 
 	it("blocks undo immediately after read", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const otherSvg = path.join(fixturesDir, "other.svg");
 		session.runRead(otherSvg);
 
@@ -45,7 +45,7 @@ describe("EditorSession IO lock (G S22)", () => {
 	});
 
 	it("allows undo after the next edit following read", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const otherSvg = path.join(fixturesDir, "other.svg");
 		session.runRead(otherSvg);
 		session.runCreate(["circle", "extra", "1", "1", "1"]);
@@ -54,7 +54,7 @@ describe("EditorSession IO lock (G S22)", () => {
 	});
 
 	it("blocks undo after canvas resize with dimensions", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runInit();
 		session.runCreate(["rect", "r1", "0", "0", "10", "10"]);
 		session.runCanvas(1024, 768);
@@ -65,7 +65,7 @@ describe("EditorSession IO lock (G S22)", () => {
 
 describe("EditorSession read and save (G S23–S24)", () => {
 	it("reads other.svg with warning and element summary", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const otherSvg = path.join(fixturesDir, "other.svg");
 
 		assert.equal(
@@ -79,7 +79,7 @@ describe("EditorSession read and save (G S23–S24)", () => {
 	});
 
 	it("saves with element count summary", async () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dir = await mkdtemp(path.join(os.tmpdir(), "svg-save-"));
 		const filePath = path.join(dir, "demo.svg");
 		session.runInit();
@@ -91,7 +91,7 @@ describe("EditorSession read and save (G S23–S24)", () => {
 	});
 
 	it("save without path uses the path from the last read", async () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dir = await mkdtemp(path.join(os.tmpdir(), "svg-readsave-"));
 		const sourcePath = path.join(dir, "other.svg");
 		await writeFile(sourcePath, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"></svg>");
@@ -101,7 +101,7 @@ describe("EditorSession read and save (G S23–S24)", () => {
 	});
 
 	it("save without path reuses the path from a prior explicit save", async () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dir = await mkdtemp(path.join(os.tmpdir(), "svg-save-again-"));
 		const filePath = path.join(dir, "1.svg");
 		session.runInit();
@@ -112,14 +112,14 @@ describe("EditorSession read and save (G S23–S24)", () => {
 	});
 
 	it("reports no save path after init when save has no argument", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runInit();
 
 		assert.equal(session.runSave(), NO_SAVE_PATH);
 	});
 
 	it("returns cannot read for a missing file", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 
 		assert.equal(
 			session.runRead(path.join(fixturesDir, "nope.svg")),
@@ -129,7 +129,7 @@ describe("EditorSession read and save (G S23–S24)", () => {
 	});
 
 	it("returns cannot write when the target directory is missing", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		session.runInit();
 
 		assert.equal(

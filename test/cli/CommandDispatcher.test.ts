@@ -1,24 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EditorSession } from "../../src/app/EditorSession.js";
 import { CommandDispatcher } from "../../src/cli/CommandDispatcher.js";
+import { createEditorSession } from "../../src/cli/createSession.js";
 
 describe("CommandDispatcher.dispatch", () => {
 	it("returns null for empty tokens", () => {
-		const dispatcher = new CommandDispatcher(new EditorSession());
+		const dispatcher = new CommandDispatcher(createEditorSession());
 		assert.equal(dispatcher.dispatch([]), null);
 	});
 
 	it("returns help text for help command", () => {
-		const dispatcher = new CommandDispatcher(new EditorSession());
+		const dispatcher = new CommandDispatcher(createEditorSession());
 		const output = dispatcher.dispatch(["help"]);
 		assert.ok(output?.includes("init"));
 		assert.ok(output?.includes("create"));
 	});
 
 	it("returns unknown command for unimplemented commands", () => {
-		const dispatcher = new CommandDispatcher(new EditorSession());
+		const dispatcher = new CommandDispatcher(createEditorSession());
 		assert.equal(
 			dispatcher.dispatch(["foo"]),
 			"error: unknown command: foo",
@@ -28,7 +28,7 @@ describe("CommandDispatcher.dispatch", () => {
 
 describe("CommandDispatcher.init", () => {
 	it("creates canvas with explicit size", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 
 		assert.equal(
@@ -39,7 +39,7 @@ describe("CommandDispatcher.init", () => {
 	});
 
 	it("creates canvas with default 800x600", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 
 		assert.equal(dispatcher.dispatch(["init"]), "canvas 800x600 created");
@@ -50,7 +50,7 @@ describe("CommandDispatcher.init", () => {
 
 describe("CommandDispatcher.create and tree", () => {
 	it("requires a document before create", () => {
-		const dispatcher = new CommandDispatcher(new EditorSession());
+		const dispatcher = new CommandDispatcher(createEditorSession());
 		assert.equal(
 			dispatcher.dispatch(["create", "rect", "r", "0", "0", "1", "1"]),
 			"error: no document. use 'init' or 'read' first",
@@ -58,7 +58,7 @@ describe("CommandDispatcher.create and tree", () => {
 	});
 
 	it("creates rect after init", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 
@@ -78,7 +78,7 @@ describe("CommandDispatcher.create and tree", () => {
 	});
 
 	it("reports unknown shape type for create box", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 
@@ -98,7 +98,7 @@ describe("CommandDispatcher.create and tree", () => {
 	});
 
 	it("renders tree for current document", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 		dispatcher.dispatch(["create", "rect", "bg", "0", "0", "800", "600", "#ffffff"]);
@@ -109,7 +109,7 @@ describe("CommandDispatcher.create and tree", () => {
 	});
 
 	it("creates circle and text at root after init", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 
@@ -141,7 +141,7 @@ describe("CommandDispatcher.create and tree", () => {
 
 describe("CommandDispatcher hierarchy (S12–S13)", () => {
 	it("runs flowchart skeleton from phase_cli_1 section 6", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 
@@ -178,7 +178,7 @@ describe("CommandDispatcher hierarchy (S12–S13)", () => {
 
 describe("CommandDispatcher move undo redo (S15)", () => {
 	it("matches phase_cli_1 section 6 move undo redo on circle", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 		dispatcher.dispatch([
@@ -206,7 +206,7 @@ describe("CommandDispatcher move undo redo (S15)", () => {
 	});
 
 	it("does not put display commands on the undo stack", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 		dispatcher.dispatch(["create", "rect", "r1", "0", "0", "1", "1"]);
@@ -221,7 +221,7 @@ describe("CommandDispatcher move undo redo (S15)", () => {
 
 describe("CommandDispatcher delete set scale (E2)", () => {
 	it("sets text content after create", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 		dispatcher.dispatch([
@@ -240,7 +240,7 @@ describe("CommandDispatcher delete set scale (E2)", () => {
 	});
 
 	it("deletes a root shape", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 		dispatcher.dispatch(["create", "rect", "r1", "0", "0", "10", "10"]);
@@ -250,7 +250,7 @@ describe("CommandDispatcher delete set scale (E2)", () => {
 	});
 
 	it("rejects non-positive scale factor", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 		dispatcher.dispatch(["create", "rect", "box", "200", "80", "60", "60"]);
@@ -264,7 +264,7 @@ describe("CommandDispatcher delete set scale (E2)", () => {
 
 describe("CommandDispatcher group (F1 S18)", () => {
 	it("groups root shapes like phase_cli_1 section 6", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 		dispatcher.dispatch([
@@ -300,7 +300,7 @@ describe("CommandDispatcher group (F1 S18)", () => {
 
 describe("CommandDispatcher F2 (S19–S21)", () => {
 	it("show, front, and canvas resize", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init", "800", "600"]);
 		dispatcher.dispatch([
@@ -362,7 +362,7 @@ describe("CommandDispatcher F2 (S19–S21)", () => {
 
 describe("CommandDispatcher IO (G S22–S24)", () => {
 	it("wires read and save commands", async () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		const { mkdtemp, writeFile, readFile } = await import("node:fs/promises");
 		const os = await import("node:os");
@@ -403,7 +403,7 @@ describe("CommandDispatcher IO (G S22–S24)", () => {
 	});
 
 	it("allows bare save after an explicit save path", async () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		const { mkdtemp } = await import("node:fs/promises");
 		const os = await import("node:os");

@@ -1,17 +1,16 @@
 import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 
-import { EditorSession } from "../app/EditorSession.js";
-
 import { CommandDispatcher } from "./CommandDispatcher.js";
 import { CommandLineTokenizer } from "./CommandLineTokenizer.js";
+import { createEditorSession } from "./createSession.js";
 
 const BANNER = "svg-editor 0.1 — type 'help' for commands";
 
 export class Repl {
 	private readonly dispatcher: CommandDispatcher;
 
-	constructor(session = new EditorSession()) {
+	constructor(session = createEditorSession()) {
 		this.dispatcher = new CommandDispatcher(session);
 	}
 

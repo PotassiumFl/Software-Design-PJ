@@ -20,9 +20,9 @@ import { createDefaultShapeRegistry } from "../host/assemble.js";
 import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
-import { ShowFormatter } from "../cli/ShowFormatter.js";
-import { TreeFormatter } from "../cli/TreeFormatter.js";
 import path from "node:path";
+
+import type { DocumentRenderer } from "./DocumentRenderer.js";
 
 export class EditorSession {
 	private readonly documentStore = new DocumentStore();
@@ -32,6 +32,8 @@ export class EditorSession {
 	private lastSavePath: string | null = null;
 	private ioLocked = false;
 	private ioLockedAfterRead = false;
+
+	constructor(private readonly renderer: DocumentRenderer) {}
 
 	get hasDocument(): boolean {
 		return this.documentStore.hasDocument();
@@ -152,14 +154,14 @@ export class EditorSession {
 		if (!this.hasDocument) {
 			return this.noDocumentMessage();
 		}
-		return TreeFormatter.render(this.documentStore.getDocument(), rootId);
+		return this.renderer.renderTree(this.documentStore.getDocument(), rootId);
 	}
 
 	runShow(shapeId: string): string {
 		if (!this.hasDocument) {
 			return this.noDocumentMessage();
 		}
-		return ShowFormatter.render(this.documentStore.getDocument(), shapeId);
+		return this.renderer.renderShow(this.documentStore.getDocument(), shapeId);
 	}
 
 	runZOrder(shapeId: string, direction: ZOrderDirection): string {

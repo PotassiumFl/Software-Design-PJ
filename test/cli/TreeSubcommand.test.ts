@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { CommandDispatcher } from "../../src/cli/CommandDispatcher.js";
-import { EditorSession } from "../../src/app/EditorSession.js";
+import { createEditorSession } from "../../src/cli/createSession.js";
 
 describe("tree <id> (defect gap §2)", () => {
 	it("shows only the subtree for the given id", () => {
-		const session = new EditorSession();
+		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
 		dispatcher.dispatch(["create", "rect", "bg", "0", "0", "100", "100"]);
