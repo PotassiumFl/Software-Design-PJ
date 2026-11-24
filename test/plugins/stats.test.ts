@@ -5,6 +5,7 @@ import { CommandDispatcher } from "../../src/cli/CommandDispatcher.js";
 import { createEditorSession } from "../../src/cli/createSession.js";
 import { createDefaultCommandRegistry } from "../../src/builtin/registerCommands.js";
 import { createBuiltinRegistries } from "../../src/host/assemble.js";
+import { activateChecked } from "../../src/host/loadPlugins.js";
 import { CircleShape } from "../../src/model/CircleShape.js";
 import { GroupShape } from "../../src/model/GroupShape.js";
 import { RectShape } from "../../src/model/RectShape.js";
@@ -102,8 +103,18 @@ describe("stats", () => {
 		);
 	});
 
-	it("is registered by code assembly, ignores undo, and does not change the document", () => {
+	it("is registered by code assembly, ignores undo, and does not change the document", async () => {
 		const registries = createBuiltinRegistries();
+		assert.equal(registries.commands.find("stats"), undefined);
+		assert.equal(
+			await activateChecked(
+				registries,
+				new StatsPlugin(),
+				{ commands: ["stats"] },
+				"@svgframe/plugin-command-stats",
+			),
+			null,
+		);
 		const stats = registries.commands.find("stats");
 		assert.equal(stats?.recordsUndo, false);
 		assert.equal(stats?.helpLine, "stats            — count shapes");
@@ -133,32 +144,27 @@ describe("stats", () => {
 		assert.equal(dispatcher.dispatch(["stats"]), "rect: 1  (total 1, containers 0)");
 	});
 
-	it("registers one stats command through the plugin class", () => {
+	it("registers one stats command through the shared activation path", async () => {
 		const registries = createBuiltinRegistries();
+		assert.equal(
+			await activateChecked(
+				registries,
+				new StatsPlugin(),
+				{ commands: ["stats"] },
+				"@svgframe/plugin-command-stats",
+			),
+			null,
+		);
 		const before = registries.commands.helpText();
-		assert.throws(
-			() => new StatsPlugin().activate(contextThatRegisters(registries)),
+		assert.match(
+			(await activateChecked(
+				registries,
+				new StatsPlugin(),
+				{ commands: ["stats"] },
+				"@svgframe/plugin-command-stats",
+			)) ?? "",
 			/duplicate registration: commands\/stats/,
 		);
 		assert.equal(registries.commands.helpText(), before);
 	});
 });
-
-function contextThatRegisters(
-	registries: ReturnType<typeof createBuiltinRegistries>,
-) {
-	return {
-		registerShape(provider: { typeName: string }): void {
-			registries.shapes.register(provider as never);
-		},
-		registerCommand(command: { name: string }): void {
-			registries.commands.register(command as never);
-		},
-		registerAttribute(handler: { name: string }): void {
-			registries.attributes.register(handler as never);
-		},
-		registerDecorator(decorator: { name: string }): void {
-			registries.decorators.register(decorator as never);
-		},
-	};
-}

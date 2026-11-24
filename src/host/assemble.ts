@@ -6,10 +6,8 @@ import {
 } from "../builtin/defaultRegistries.js";
 import { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
 import { CommandRegistry } from "../plugin/CommandRegistry.js";
-import type { PluginContext } from "../plugin/PluginContext.js";
 import { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
 import { ShapeRegistry } from "../model/ShapeRegistry.js";
-import statsPlugin from "../../plugins/command-stats/src/StatsPlugin.js";
 
 export {
 	createDefaultAttributeRegistry,
@@ -25,23 +23,12 @@ export interface HostRegistries {
 	decorators: TreeDecoratorRegistry;
 }
 
-/** 默认启动时的图形装配。不包含 box 等可选插件。 */
+/** 内置图形和第一阶段命令。可选插件由配置或 activateChecked 装入。 */
 export function createBuiltinRegistries(): HostRegistries {
-	const registries: HostRegistries = {
+	return {
 		shapes: createDefaultShapeRegistry(),
 		commands: createDefaultCommandRegistry(),
 		attributes: createDefaultAttributeRegistry(),
 		decorators: createDefaultTreeDecoratorRegistry(),
-	};
-	statsPlugin.activate(pluginContext(registries));
-	return registries;
-}
-
-function pluginContext(registries: HostRegistries): PluginContext {
-	return {
-		registerShape: (provider) => registries.shapes.register(provider),
-		registerCommand: (command) => registries.commands.register(command),
-		registerAttribute: (handler) => registries.attributes.register(handler),
-		registerDecorator: (decorator) => registries.decorators.register(decorator),
 	};
 }

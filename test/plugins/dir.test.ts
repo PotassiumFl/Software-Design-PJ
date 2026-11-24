@@ -12,7 +12,7 @@ import {
 	createBuiltinRegistries,
 	type HostRegistries,
 } from "../../src/host/assemble.js";
-import { loadPluginConfig } from "../../src/host/loadPlugins.js";
+import { loadPluginConfig, activateChecked } from "../../src/host/loadPlugins.js";
 import type { DirectoryEntry, DirectoryListing } from "../../src/plugin/DirectoryListing.js";
 import type { PluginContext } from "../../src/plugin/PluginContext.js";
 import {
@@ -167,7 +167,15 @@ describe("dir", { concurrency: 1 }, () => {
 			].join("\n");
 
 			const codeRegistries = createBuiltinRegistries();
-			new DirPlugin(new NodeFsDirectoryListing(), () => root).activate(bind(codeRegistries));
+			assert.equal(
+				await activateChecked(
+					codeRegistries,
+					new DirPlugin(new NodeFsDirectoryListing(), () => root),
+					{ commands: ["dir"] },
+					"@svgframe/plugin-command-dir",
+				),
+				null,
+			);
 			const codeOutput = new CommandDispatcher(
 				createEditorSession(codeRegistries),
 				codeRegistries.commands,

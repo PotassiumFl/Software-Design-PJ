@@ -14,7 +14,7 @@
 | `src/io`      | 把 SVG 文本读成 `Document`，以及把 `Document` 写成 SVG 文件        |
 | `src/plugin`  | 四个扩展点的接口和注册表                                           |
 | `src/builtin` | 六种内置图形和第一阶段命令，由装配代码注册                                  |
-| `src/host`    | 组合根和插件加载器。`assemble.ts` 注册内置能力，并用代码装配激活 `stats`。其余可选插件由 `plugins.config.json` 加载 |
+| `src/host`    | 组合根和插件加载器。`assemble.ts` 只注册内置能力。可选插件由 `plugins.config.json` 加载，代码装配调用同一个 `activateChecked` |
 
 
 ```plantuml
@@ -108,7 +108,7 @@ package io {
   [SvgWriter]
 }
 
-assemble --> stats : 代码装配
+loadPlugins --> stats
 loadPlugins --> dir
 loadPlugins --> box
 loadPlugins --> "modified-star"
@@ -126,7 +126,7 @@ stats --> Shape
 @enduml
 ```
 
-重构之后，会话只依赖 `DocumentRenderer`，格式化实现留在 `src/cli/CliDocumentRenderer.ts`。`stats` 由 `assemble.ts` 激活。`dir`、`box`、`modified-star`、`box-type-label` 由加载器按配置动态导入。`dir` 只依赖 `DirectoryListing`。`modified-star` 用 `SvgWriter` 比较当前文档和上次保存的文本。
+重构之后，会话只依赖 `DocumentRenderer`，格式化实现留在 `src/cli/CliDocumentRenderer.ts`。`stats`、`dir`、`box`、`modified-star`、`box-type-label` 都由加载器按配置导入。代码装配调用 `activateChecked`，和配置装配做同样的暂存、清单核对和失败回滚。`dir` 只依赖 `DirectoryListing`。`modified-star` 用 `SvgWriter` 比较当前文档和上次保存的文本。
 
 ### 设计模式的选择
 
@@ -157,13 +157,13 @@ stats --> Shape
 ### 变化点假设
 
 1. **再增加一种图形，尤其是带标题的** `box`**。** 六种内置图形已经是 `ShapeProvider`，由 `registerBuiltinShapes` 装入。`box` 在 `plugins/shape-box`，由 `plugins.config.json` 装入。不加载这个插件时，`create box` 报 `error: unknown shape type: box (is the plugin loaded?)`。
-2. **再增加命令。** `CommandDispatcher.dispatch` 只查注册表。第一阶段命令由 `registerBuiltinCommands` 装入。`stats` 在 `assemble.ts` 里用代码装配激活。`dir` 由配置装配。两条命令都未装入时，执行它们报 `error: unknown command: <name>`。
+2. **再增加命令。** `CommandDispatcher.dispatch` 只查注册表。第一阶段命令由 `registerBuiltinCommands` 装入。`stats` 和 `dir` 都在 `plugins.config.json` 里，也可以用 `activateChecked` 做代码装配。把某一条写成 `enabled: false` 就只关掉那一条。未装入时执行它们报 `error: unknown command: <name>`。
 3. **图形界面。** 模型不打印提示符，也不读标准输入。会话通过 `DocumentRenderer` 取 `tree` / `show` 的文本，格式化实现留在 `src/cli`。
 4. **SVG 里更多属性或未知标签。** `fill` / `stroke` / `stroke-width` 收在 `PresentationStyle`，六种图形共用。几何属性仍在各个子类里，因为矩形的 `width` 和圆的 `r` 不是同一组字段。读入时不认识的标签直接跳过，不建立通用 XML 树。领域属性走 `AttributeHandler`。默认没有处理器，因此未定义属性仍报 `error: unknown attribute: <attr>`。装上 `box` 之后，`fill` 和 `label` 由该插件的处理器修改内部矩形和文字。
 
 ## 扩展点清单
 
-四个接口都在 `src/plugin`。注册表只保存接口。可选插件未加载时，下面的缺省行为与第一阶段一致。当前默认配置装入 `dir`、`box`、`modified-star` 和 `box-type-label`。`stats` 由代码装配装入，不写在配置文件里。
+四个接口都在 `src/plugin`。注册表只保存接口。可选插件未加载时，下面的缺省行为与第一阶段一致。当前默认配置按顺序装入 `stats`、`dir`、`box`、`modified-star` 和 `box-type-label`。
 
 重复注册由对应注册表的 `register` 拒绝，加载器在提交前也会做同样的检查，并丢掉该插件已经暂存的注册。契约说明见 `doc/adr/0001-attribute-handler.md`、`doc/adr/0002-box-read.md`、`doc/adr/0003-dirty-star.md`。
 
@@ -185,8 +185,8 @@ stats --> Shape
 | 接口 | `Command`，`src/plugin/Command.ts`。字段是 `name`、`helpLine`、`recordsUndo`、`execute(session, tokens)` |
 | 职责 | 执行一条命令，并提供 help 中的一行。`recordsUndo` 为 false 时，`CommandDispatcher.dispatch` 会撤回这次执行压入的撤销记录 |
 | 内核调用 | `CommandDispatcher.dispatch`（`src/cli/CommandDispatcher.ts`）按 `tokens[0]` 查找。`CommandRegistry.helpText` 按注册顺序拼接非空 `helpLine` |
-| 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit`。`StatsCommand` 由代码装配追加。`DirCommand` 由配置装配追加 |
-| 禁用可选扩展 | 只用第一阶段命令表时，help 与第一阶段逐字节相同，`stats` 和 `dir` 返回 `error: unknown command: <name>`。默认启动会额外装入 `stats`，help 在 `quit` 之后多出 `stats` 那一行 |
+| 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit`。`StatsCommand` 和 `DirCommand` 由各自的插件包提供，配置和 `activateChecked` 都能装入 |
+| 禁用可选扩展 | 只用第一阶段命令表时，help 与第一阶段逐字节相同，`stats` 和 `dir` 返回 `error: unknown command: <name>`。默认配置会装入这两条命令，help 在 `quit` 之后先是 `stats` 再是 `dir` |
 | 违约 | 同一命令名再注册：`error: duplicate registration: commands/<name>` |
 
 ### AttributeHandler
@@ -213,7 +213,7 @@ stats --> Shape
 
 ## 两种装配
 
-方式 A 在 `src/host/assemble.ts` 的 `createBuiltinRegistries` 里调用插件的 `activate`。主线上的 `stats` 用这种方式。`box` 的代码装配留在未合并的分支 `demo/box-code-assembly`，用来单独满足「只改装配文件」的差异。
+方式 A 调用 `activateChecked`：暂存这次 `register`，核对插件 `package.json` 里的 `contributes`，一致才写入正式注册表。方式 B 在动态 `import` 之后调用同一个函数。主线上的默认启动用方式 B，配置文件依次列出 `stats`、`dir`、`box`、`modified-star`、`box-type-label`。`box` 的旧代码装配留在未合并的分支 `demo/box-code-assembly`。
 
 方式 B 只改根目录 `plugins.config.json`。`src/host/loadPlugins.ts` 按数组顺序做动态 `import()`，没有插件名分支。当前配置依次是 `dir`、`box`、`modified-star`、`box-type-label`。
 
@@ -221,7 +221,7 @@ stats --> Shape
 
 | 字段 | 含义 |
 | --- | --- |
-| `plugins` | 插件条目数组。缺这个字段，或 JSON 不合法，输出 `error: invalid plugin config`，然后只保留内置能力和代码装配的 `stats` |
+| `plugins` | 插件条目数组。缺这个字段，或 JSON 不合法，输出 `error: invalid plugin config`，然后只保留内置能力 |
 | `module` | 相对配置文件所在目录的模块路径。文件必须存在。启用的条目缺路径时报 `error: plugin not found` |
 | `enabled` | 缺省为 true。`false` 时跳过该条目，即使 `module` 缺失也不访问文件 |
 | `options` | 对象。加载器把它作为 `activate(ctx, options)` 的第二个参数 |
@@ -248,7 +248,7 @@ stats --> Shape
 | Adapter | `NodeFsDirectoryListing`，`plugins/command-dir/src/DirPlugin.ts` | 调用 `readdirSync(dir, { withFileTypes: true })`。`isDirectory()` 为目录，其余为文件。不 `stat` 链接目标 |
 | Client | `DirCommand` | 只调用 `DirectoryListing`。过滤 `.` 和 `..`，目录在前、文件在后，各组用 `localeCompare(..., "en")` 排序 |
 
-代码装配 `new DirPlugin(listing).activate(ctx)` 和配置装配的默认导出使用同一个 `DirCommand`、同一个 `DirectoryListing`。替身测试注入假的 `DirectoryListing`。临时目录测试使用 `NodeFsDirectoryListing`。
+代码装配和配置装配都经过 `activateChecked`，使用同一个 `DirCommand` 和同一个 `DirectoryListing`。替身测试注入假的 `DirectoryListing`。临时目录测试使用 `NodeFsDirectoryListing`。
 
 ## 过程记录
 
@@ -264,7 +264,7 @@ stats --> Shape
 
 **编组撤销和删除容器曾经是空的。** `group` / `ungroup` / `addto` 的 `undo` 固定返回 `nothing to undo`。删除组再撤销时，组回来了，子孙不在 id 索引里。这三项都补了快照，并用测试检查撤销后的父子关系和 `findById`。
 
-**可选插件分两条装配路径。** `stats` 写在 `assemble.ts` 里。`dir`、`box` 和两种树标签只追加配置。`box` 的代码装配留在 `demo/box-code-assembly`，没有并回主线。`doc/transcript/` 用同一份输入比较两条路径的输出。
+**可选插件走同一条注册路径。** 配置装配和 `activateChecked` 都先暂存、核对 `contributes`，失败则丢掉该插件的注册。`stats` 和 `dir` 可以分别写成 `enabled: false`。`box` 的旧代码装配留在 `demo/box-code-assembly`，没有并回主线。`doc/transcript/` 用同一份输入比较两条路径的输出。
 
 ## 一致性自查
 

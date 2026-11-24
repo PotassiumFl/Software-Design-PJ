@@ -1,6 +1,9 @@
 {
   "plugins": [
     {
+      "module": "./plugins/command-stats/src/StatsPlugin.ts"
+    },
+    {
       "module": "./plugins/command-dir/src/DirPlugin.ts"
     },
     {

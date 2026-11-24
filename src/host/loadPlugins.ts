@@ -65,6 +65,43 @@ export async function loadPluginConfig(
 	return errors;
 }
 
+/**
+ * 代码装配和配置装配共用这一条路径：先暂存注册，再核对清单，失败则整份丢弃。
+ */
+export async function activateChecked(
+	registries: HostRegistries,
+	plugin: object,
+	declared: unknown,
+	pluginName: string,
+	options?: unknown,
+): Promise<string | null> {
+	const activate = readActivate(plugin);
+	if (!activate) {
+		return `error: plugin failed to activate: ${pluginName} (activate is not a function)`;
+	}
+
+	const contributes = normalizeContributes(declared);
+	const staged = emptyStaged();
+	const context = createStagingContext(registries, staged);
+	try {
+		await activate.call(plugin, context, options);
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		if (reason.startsWith("error: duplicate registration:")) {
+			return reason;
+		}
+		return activationError(pluginName, err);
+	}
+
+	const registered = stagedContributes(staged);
+	if (!sameContributes(contributes, registered)) {
+		return `error: plugin manifest mismatch: ${pluginName} (declared: ${formatContributes(contributes)}; registered: ${formatContributes(registered)})`;
+	}
+
+	commitStaged(registries, staged);
+	return null;
+}
+
 async function loadOne(
 	registries: HostRegistries,
 	entry: PluginEntry,
@@ -87,30 +124,13 @@ async function loadOne(
 		return `error: plugin has no default export: ${entry.module}`;
 	}
 
-	const activate = readActivate(imported.default);
-	if (!activate) {
-		return `error: plugin failed to activate: ${manifest.name} (activate is not a function)`;
-	}
-
-	const staged = emptyStaged();
-	const context = createStagingContext(registries, staged);
-	try {
-		await activate.call(imported.default, context, entry.options);
-	} catch (err) {
-		const reason = err instanceof Error ? err.message : String(err);
-		if (reason.startsWith("error: duplicate registration:")) {
-			return reason;
-		}
-		return activationError(manifest.name, err);
-	}
-
-	const registered = stagedContributes(staged);
-	if (!sameContributes(manifest.contributes, registered)) {
-		return `error: plugin manifest mismatch: ${manifest.name} (declared: ${formatContributes(manifest.contributes)}; registered: ${formatContributes(registered)})`;
-	}
-
-	commitStaged(registries, staged);
-	return null;
+	return activateChecked(
+		registries,
+		imported.default,
+		manifest.contributes,
+		manifest.name,
+		entry.options,
+	);
 }
 
 function createStagingContext(

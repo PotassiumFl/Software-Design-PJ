@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { EditorSession } from "../../src/app/EditorSession.js";
 import { bootstrap } from "../../src/host/bootstrap.js";
 import { createBuiltinRegistries } from "../../src/host/assemble.js";
-import { loadPluginConfig } from "../../src/host/loadPlugins.js";
+import { activateChecked, loadPluginConfig } from "../../src/host/loadPlugins.js";
 import { AttributeHandlerRegistry } from "../../src/plugin/AttributeHandlerRegistry.js";
 import { TreeDecoratorRegistry } from "../../src/plugin/TreeDecoratorRegistry.js";
 import { ShapeRegistry } from "../../src/model/ShapeRegistry.js";
@@ -252,6 +252,89 @@ describe("plugin config loader", () => {
 			assert.equal(registries.shapes.isKnownType("rect"), true);
 			assert.equal(registries.shapes.isKnownType("box"), false);
 			assert.equal(registries.commands.find("help")?.name, "help");
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("uses the same check when a plugin is activated in code", async () => {
+		const registries = createBuiltinRegistries();
+		const boom = await activateChecked(
+			registries,
+			{
+				activate(ctx: {
+					registerCommand(command: { name: string; [key: string]: unknown }): void;
+				}): void {
+					ctx.registerCommand({
+						name: "temp",
+						helpLine: "",
+						recordsUndo: false,
+						execute: () => "temp",
+					});
+					throw new Error("boom");
+				},
+			},
+			{ commands: ["temp"] },
+			"temp-plugin",
+		);
+		assert.match(boom ?? "", /plugin failed to activate: temp-plugin \(boom\)/);
+		assert.equal(registries.commands.find("temp"), undefined);
+
+		const mismatch = await activateChecked(
+			registries,
+			{
+				activate(ctx: {
+					registerCommand(command: { name: string; [key: string]: unknown }): void;
+				}): void {
+					ctx.registerCommand({
+						name: "other",
+						helpLine: "",
+						recordsUndo: false,
+						execute: () => "other",
+					});
+				},
+			},
+			{ commands: [] },
+			"mismatch-plugin",
+		);
+		assert.match(mismatch ?? "", /plugin manifest mismatch: mismatch-plugin/);
+		assert.equal(registries.commands.find("other"), undefined);
+	});
+
+	it("can disable stats and dir independently", async () => {
+		const root = await mkdtemp(path.join(os.tmpdir(), "svg-plugins-"));
+		const stats = path.join(
+			path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."),
+			"plugins/command-stats/src/StatsPlugin.ts",
+		);
+		const dir = path.join(
+			path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."),
+			"plugins/command-dir/src/DirPlugin.ts",
+		);
+		try {
+			const onlyDir = path.join(root, "dir-only.json");
+			await writeFile(
+				onlyDir,
+				JSON.stringify({
+					plugins: [{ module: stats, enabled: false }, { module: dir }],
+				}),
+			);
+			const dirOnly = createBuiltinRegistries();
+			assert.deepEqual(await loadPluginConfig(dirOnly, onlyDir), []);
+			assert.equal(dirOnly.commands.find("stats"), undefined);
+			assert.equal(dirOnly.commands.find("dir")?.name, "dir");
+
+			const onlyStats = path.join(root, "stats-only.json");
+			await writeFile(
+				onlyStats,
+				JSON.stringify({
+					plugins: [{ module: stats }, { module: dir, enabled: false }],
+				}),
+			);
+			const statsOnly = createBuiltinRegistries();
+			assert.deepEqual(await loadPluginConfig(statsOnly, onlyStats), []);
+			assert.equal(statsOnly.commands.find("stats")?.name, "stats");
+			assert.equal(statsOnly.commands.find("dir"), undefined);
 		} finally {
 			await rm(root, { recursive: true, force: true });
 		}

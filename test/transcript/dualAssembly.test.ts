@@ -12,8 +12,8 @@ import {
 	createDefaultTreeDecoratorRegistry,
 	type HostRegistries,
 } from "../../src/host/assemble.js";
-import { loadPluginConfig } from "../../src/host/loadPlugins.js";
-import type { PluginContext } from "../../src/plugin/PluginContext.js";
+import { activateChecked, loadPluginConfig } from "../../src/host/loadPlugins.js";
+import { StatsPlugin } from "../../plugins/command-stats/src/StatsPlugin.js";
 import { DirPlugin } from "../../plugins/command-dir/src/DirPlugin.js";
 import { BoxPlugin } from "../../plugins/shape-box/src/BoxPlugin.js";
 import { ModifiedStarPlugin } from "../../plugins/tree-modified-star/src/ModifiedStarPlugin.js";
@@ -57,7 +57,8 @@ describe("dual assembly transcripts", () => {
 		const expected = readFileSync(path.join(transcript, "cli-box.out.txt"), "utf8");
 		const dir = scratch("box-");
 		try {
-			const code = await inDir(dir, () => replay(codeAssembly(), script));
+			const codeRegs = await codeAssembly();
+			const code = await inDir(dir, () => replay(codeRegs, script));
 			const configured = await configAssembly();
 			const config = await inDir(dir, () => replay(configured, script));
 			assert.equal(code, config);
@@ -74,7 +75,8 @@ describe("dual assembly transcripts", () => {
 		seedListingDir(dir);
 		const outside = path.join(path.dirname(dir), "dir-log.txt");
 		try {
-			const code = await inDir(dir, () => replay(codeAssembly(), script));
+			const codeRegs = await codeAssembly();
+			const code = await inDir(dir, () => replay(codeRegs, script));
 			const configured = await configAssembly();
 			const config = await inDir(dir, () => replay(configured, script));
 			writeFileSync(outside, code);
@@ -100,13 +102,43 @@ function phase1Registries(): HostRegistries {
 	};
 }
 
-function codeAssembly(): HostRegistries {
+async function codeAssembly(): Promise<HostRegistries> {
 	const registries = createBuiltinRegistries();
-	const ctx = bind(registries);
-	new DirPlugin().activate(ctx);
-	new BoxPlugin().activate(ctx);
-	new ModifiedStarPlugin().activate(ctx);
-	new BoxTypeLabelPlugin().activate(ctx);
+	assert.equal(
+		await activateChecked(registries, new StatsPlugin(), { commands: ["stats"] }, "stats"),
+		null,
+	);
+	assert.equal(
+		await activateChecked(registries, new DirPlugin(), { commands: ["dir"] }, "dir"),
+		null,
+	);
+	assert.equal(
+		await activateChecked(
+			registries,
+			new BoxPlugin(),
+			{ shapes: ["box"], attributes: ["box-attributes"] },
+			"box",
+		),
+		null,
+	);
+	assert.equal(
+		await activateChecked(
+			registries,
+			new ModifiedStarPlugin(),
+			{ decorators: ["modified-star"] },
+			"modified-star",
+		),
+		null,
+	);
+	assert.equal(
+		await activateChecked(
+			registries,
+			new BoxTypeLabelPlugin(),
+			{ decorators: ["box-type-label"] },
+			"box-type-label",
+		),
+		null,
+	);
 	return registries;
 }
 
@@ -114,15 +146,6 @@ async function configAssembly(): Promise<HostRegistries> {
 	const registries = createBuiltinRegistries();
 	assert.deepEqual(await loadPluginConfig(registries, repoConfig), []);
 	return registries;
-}
-
-function bind(registries: HostRegistries): PluginContext {
-	return {
-		registerShape: (provider) => registries.shapes.register(provider),
-		registerCommand: (command) => registries.commands.register(command),
-		registerAttribute: (handler) => registries.attributes.register(handler),
-		registerDecorator: (decorator) => registries.decorators.register(decorator),
-	};
 }
 
 function scratch(prefix: string): string {

@@ -11,8 +11,9 @@ import {
 	createBuiltinRegistries,
 	createDefaultShapeRegistry,
 } from "../../src/host/assemble.js";
-import { loadPluginConfig } from "../../src/host/loadPlugins.js";
+import { activateChecked, loadPluginConfig } from "../../src/host/loadPlugins.js";
 import { SvgReader } from "../../src/io/SvgReader.js";
+import { BoxPlugin } from "../../plugins/shape-box/src/BoxPlugin.js";
 
 const repoConfig = path.join(
 	path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."),
@@ -48,7 +49,7 @@ describe("box", () => {
 			"box#n1 created",
 		);
 		const tree = dispatcher.dispatch(["tree", "n1"]) ?? "";
-		assert.match(tree, /^g#n1 \* \(box\)\n/);
+		assert.match(tree, /^g#n1\n/);
 		assert.match(tree, /rect#n1-rect\s+x=120 y=100 w=160 h=60 fill=#4a90d9/);
 		assert.match(tree, /text#n1-label\s+\(140,135\) "开始"/);
 
@@ -315,7 +316,14 @@ describe("box", () => {
 
 async function assembled(): Promise<CommandDispatcher> {
 	const registries = createBuiltinRegistries();
-	const errors = await loadPluginConfig(registries, repoConfig);
-	assert.deepEqual(errors, []);
+	assert.equal(
+		await activateChecked(
+			registries,
+			new BoxPlugin(),
+			{ shapes: ["box"], attributes: ["box-attributes"] },
+			"@svgframe/plugin-shape-box",
+		),
+		null,
+	);
 	return new CommandDispatcher(createEditorSession(registries), registries.commands);
 }
