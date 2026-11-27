@@ -125,8 +125,8 @@ export function buildReport(options?: {
 }): MetricsReport {
 	const fromRef = options?.from ?? "final";
 	const requestedTo = options?.to;
-	const p2 = requestedTo ? null : resolveRef("p2");
-	const toRef = requestedTo ?? p2 ?? "HEAD";
+	const useP2 = requestedTo === undefined && resolveRef("p2") !== null;
+	const toRef = requestedTo ?? (useP2 ? "p2" : "HEAD");
 	const fromHash = resolveRef(fromRef);
 	const toHash = resolveRef(toRef);
 	if (!fromHash || !toHash) {
