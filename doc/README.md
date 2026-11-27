@@ -183,7 +183,7 @@ stats --> Shape
 | 项 | 内容 |
 | --- | --- |
 | 接口 | `Command`，`src/plugin/Command.ts`。字段是 `name`、`helpLine`、`recordsUndo`、`execute(session, tokens)` |
-| 职责 | 执行一条命令，并提供 help 中的一行。`recordsUndo` 为 false 时，`CommandDispatcher.dispatch` 会撤回这次执行压入的撤销记录 |
+| 职责 | 执行一条命令，并提供 help 中的一行。`recordsUndo` 为 false 时，`CommandDispatcher.dispatch` 丢掉这次执行压入的撤销记录，文档修改留下 |
 | 内核调用 | `CommandDispatcher.dispatch`（`src/cli/CommandDispatcher.ts`）按 `tokens[0]` 查找。`CommandRegistry.helpText` 按注册顺序拼接非空 `helpLine` |
 | 已有实现 | `registerBuiltinCommands`（`src/builtin/registerCommands.ts`）里的第一阶段命令，包括 `help` 和 `quit`。`StatsCommand` 和 `DirCommand` 由各自的插件包提供，配置和 `activateChecked` 都能装入 |
 | 禁用可选扩展 | 只用第一阶段命令表时，help 与第一阶段逐字节相同，`stats` 和 `dir` 返回 `error: unknown command: <name>`。默认配置会装入这两条命令，help 在 `quit` 之后先是 `stats` 再是 `dir` |

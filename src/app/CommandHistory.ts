@@ -45,11 +45,10 @@ export class CommandHistory {
 		return this.committed;
 	}
 
-	/** 撤销并丢掉最近 count 次新提交的编辑。 */
+	/** 丢掉最近 count 次新提交的撤销记录，不恢复文档。 */
 	discardNewest(count: number): void {
 		for (let i = 0; i < count; i++) {
-			const command = this.undoStack.pop();
-			command?.undo();
+			this.undoStack.pop();
 			this.committed -= 1;
 		}
 		this.redoStack.length = 0;

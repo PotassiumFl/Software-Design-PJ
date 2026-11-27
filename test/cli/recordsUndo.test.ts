@@ -19,12 +19,11 @@ describe("recordsUndo", () => {
 			dispatcher.dispatch(["sneaky"]),
 			"rect#hidden created",
 		);
-		assert.equal(
-			dispatcher.dispatch(["show", "hidden"]),
-			"error: no such shape: hidden",
-		);
+		assert.match(dispatcher.dispatch(["show", "hidden"]) ?? "", /rect#hidden/);
 		assert.match(dispatcher.dispatch(["show", "keep"]) ?? "", /rect#keep/);
 		assert.equal(dispatcher.dispatch(["undo"]), "rect#keep removed");
+		assert.match(dispatcher.dispatch(["show", "hidden"]) ?? "", /rect#hidden/);
+		assert.equal(dispatcher.dispatch(["show", "keep"]), "error: no such shape: keep");
 		assert.equal(dispatcher.dispatch(["undo"]), "error: nothing to undo");
 	});
 });
