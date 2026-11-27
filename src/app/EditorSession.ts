@@ -27,6 +27,7 @@ import { SvgReader } from "../io/SvgReader.js";
 import { SvgWriter } from "../io/SvgWriter.js";
 import { DocumentStore } from "../model/DocumentStore.js";
 import { ShapeRegistry } from "../model/ShapeRegistry.js";
+import type { Shape } from "../model/Shape.js";
 import path from "node:path";
 
 import type { DocumentRenderer } from "./DocumentRenderer.js";
@@ -51,6 +52,10 @@ export class EditorSession {
 
 	get hasDocument(): boolean {
 		return this.documentStore.hasDocument();
+	}
+
+	rootShapes(): readonly Shape[] {
+		return this.documentStore.getDocument().getRootShapes();
 	}
 
 	noDocumentMessage(): string {
