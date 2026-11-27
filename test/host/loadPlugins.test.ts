@@ -45,7 +45,7 @@ describe("plugin config loader", () => {
 			assert.equal(registries.shapes.isKnownType(type), true);
 		}
 		assert.equal(registries.shapes.isKnownType("box"), false);
-		assert.equal(registries.commands.find("stats"), undefined);
+		assert.equal(registries.commands.find("stats")?.helpLine, "stats            — count shapes");
 		assert.equal(registries.commands.find("dir"), undefined);
 		assert.ok(registries.commands.find("help"));
 	});

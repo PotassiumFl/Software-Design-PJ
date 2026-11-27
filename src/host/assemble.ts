@@ -3,7 +3,9 @@ import { registerBuiltinShapes } from "../builtin/registerShapes.js";
 import { ShapeRegistry } from "../model/ShapeRegistry.js";
 import { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
 import { CommandRegistry } from "../plugin/CommandRegistry.js";
+import type { PluginContext } from "../plugin/PluginContext.js";
 import { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
+import statsPlugin from "../../plugins/command-stats/src/StatsPlugin.js";
 
 /** 一次启动用到的四类注册表。插件只往这里追加，不另建一套。 */
 export interface HostRegistries {
@@ -30,12 +32,23 @@ export function createDefaultTreeDecoratorRegistry(): TreeDecoratorRegistry {
 	return new TreeDecoratorRegistry();
 }
 
-/** 只注册内置图形、命令和空的属性、标签表。可选插件由加载器追加。 */
+/** 内置能力，再用代码装配激活 stats。配置文件不负责这条命令。 */
 export function createBuiltinRegistries(): HostRegistries {
-	return {
+	const registries: HostRegistries = {
 		shapes: createDefaultShapeRegistry(),
 		commands: createDefaultCommandRegistry(),
 		attributes: createDefaultAttributeRegistry(),
 		decorators: createDefaultTreeDecoratorRegistry(),
+	};
+	statsPlugin.activate(pluginContext(registries));
+	return registries;
+}
+
+function pluginContext(registries: HostRegistries): PluginContext {
+	return {
+		registerShape: (provider) => registries.shapes.register(provider),
+		registerCommand: (command) => registries.commands.register(command),
+		registerAttribute: (handler) => registries.attributes.register(handler),
+		registerDecorator: (decorator) => registries.decorators.register(decorator),
 	};
 }
