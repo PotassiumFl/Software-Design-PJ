@@ -6,6 +6,7 @@ import { CommandRegistry } from "../plugin/CommandRegistry.js";
 import type { PluginContext } from "../plugin/PluginContext.js";
 import { TreeDecoratorRegistry } from "../plugin/TreeDecoratorRegistry.js";
 import statsPlugin from "../../plugins/command-stats/src/StatsPlugin.js";
+import boxPlugin from "../../plugins/shape-box/src/BoxPlugin.js";
 
 /** 一次启动用到的四类注册表。插件只往这里追加，不另建一套。 */
 export interface HostRegistries {
@@ -32,7 +33,7 @@ export function createDefaultTreeDecoratorRegistry(): TreeDecoratorRegistry {
 	return new TreeDecoratorRegistry();
 }
 
-/** 内置能力，再用代码装配激活 stats。配置文件不负责这条命令。 */
+/** 内置能力，再用代码装配激活 stats 和 box。配置文件不负责 box。 */
 export function createBuiltinRegistries(): HostRegistries {
 	const registries: HostRegistries = {
 		shapes: createDefaultShapeRegistry(),
@@ -41,6 +42,7 @@ export function createBuiltinRegistries(): HostRegistries {
 		decorators: createDefaultTreeDecoratorRegistry(),
 	};
 	statsPlugin.activate(pluginContext(registries));
+	boxPlugin.activate(pluginContext(registries));
 	return registries;
 }
 

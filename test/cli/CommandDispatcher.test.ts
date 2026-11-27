@@ -77,7 +77,7 @@ describe("CommandDispatcher.create and tree", () => {
 		);
 	});
 
-	it("reports unknown shape type for create box", () => {
+	it("creates a box from the code-assembled plugin", () => {
 		const session = createEditorSession();
 		const dispatcher = new CommandDispatcher(session);
 		dispatcher.dispatch(["init"]);
@@ -93,7 +93,7 @@ describe("CommandDispatcher.create and tree", () => {
 				"10",
 				"title",
 			]),
-			"error: unknown shape type: box (is the plugin loaded?)",
+			"box#n1 created",
 		);
 	});
 
