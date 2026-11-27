@@ -116,6 +116,7 @@ export class EditorSession {
 				attribute,
 				value,
 				this.attributeHandlers,
+				this.shapeRegistry,
 			),
 		);
 	}

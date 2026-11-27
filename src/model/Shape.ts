@@ -42,6 +42,9 @@ export abstract class Shape {
 		return true;
 	}
 
+	/** 子节点挂载完成后的校验。默认接受任何结构。 */
+	validateLoadedChildren(): void {}
+
 	getChildShapes(): readonly Shape[] {
 		return [];
 	}

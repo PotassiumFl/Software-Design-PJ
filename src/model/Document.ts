@@ -241,9 +241,21 @@ export class Document {
 	}
 
 	private registerShapeTree(shape: Shape): void {
-		this.registerShape(shape);
-		for (const child of shape.getChildShapes()) {
-			this.registerShapeTree(child);
+		const registered: Shape[] = [];
+		const visit = (current: Shape): void => {
+			this.registerShape(current);
+			registered.push(current);
+			for (const child of current.getChildShapes()) {
+				visit(child);
+			}
+		};
+		try {
+			visit(shape);
+		} catch (error) {
+			for (const item of registered) {
+				this.shapesById.delete(item.id);
+			}
+			throw error;
 		}
 	}
 

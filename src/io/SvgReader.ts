@@ -179,6 +179,7 @@ export class SvgReader {
 				idCounters,
 				registry,
 			);
+			shape.validateLoadedChildren();
 		}
 
 		return shape;

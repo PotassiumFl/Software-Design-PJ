@@ -1,5 +1,7 @@
 import type { Document } from "../model/Document.js";
 import type { DocumentStore } from "../model/DocumentStore.js";
+import type { ShapeRegistry } from "../model/ShapeRegistry.js";
+import { createDefaultShapeRegistry } from "../host/assemble.js";
 
 import { SvgReader } from "./SvgReader.js";
 import { SvgWriter } from "./SvgWriter.js";
@@ -12,8 +14,11 @@ export class DocumentSnapshot {
 		return new DocumentSnapshot(SvgWriter.serialize(document));
 	}
 
-	restore(store: DocumentStore): void {
-		const result = SvgReader.parseSvg(this.svg);
+	restore(
+		store: DocumentStore,
+		registry: ShapeRegistry = createDefaultShapeRegistry(),
+	): void {
+		const result = SvgReader.parseSvg(this.svg, registry);
 		if (!result.document) {
 			throw new Error(result.error ?? "error: snapshot restore failed");
 		}

@@ -1,5 +1,7 @@
 import { DocumentSnapshot } from "../io/DocumentSnapshot.js";
 import { DocumentStore } from "../model/DocumentStore.js";
+import type { ShapeRegistry } from "../model/ShapeRegistry.js";
+import { createDefaultShapeRegistry } from "../host/assemble.js";
 import type { Shape } from "../model/Shape.js";
 import type { AttributeHandler } from "../plugin/AttributeHandler.js";
 import { AttributeHandlerRegistry } from "../plugin/AttributeHandlerRegistry.js";
@@ -17,6 +19,7 @@ export class SetAttributeCommand implements UndoableCommand {
 		private readonly attribute: string,
 		private readonly value: string,
 		private readonly handlers: AttributeHandlerRegistry = new AttributeHandlerRegistry(),
+		private readonly shapeRegistry: ShapeRegistry = createDefaultShapeRegistry(),
 	) {}
 
 	execute(): string {
@@ -48,7 +51,7 @@ export class SetAttributeCommand implements UndoableCommand {
 
 	undo(): string {
 		if (this.snapshot && this.handlerUndoMessage !== null) {
-			this.snapshot.restore(this.store);
+			this.snapshot.restore(this.store, this.shapeRegistry);
 			return this.handlerUndoMessage;
 		}
 
@@ -86,7 +89,7 @@ export class SetAttributeCommand implements UndoableCommand {
 			this.handlerUndoMessage = result.undoMessage;
 			return result.message;
 		} catch (err) {
-			snapshot.restore(this.store);
+			snapshot.restore(this.store, this.shapeRegistry);
 			const reason = err instanceof Error ? err.message : String(err);
 			return `error: attribute handler failed: ${reason}`;
 		}
