@@ -36,7 +36,7 @@ async function writePlugin(
 }
 
 describe("plugin config loader", () => {
-	it("loads dir from the default config and leaves box unknown", async () => {
+	it("loads dir and box from the default config", async () => {
 		const registries = createBuiltinRegistries();
 		const errors = await loadPluginConfig(registries, repoConfig);
 
@@ -44,7 +44,8 @@ describe("plugin config loader", () => {
 		for (const type of ["rect", "circle", "ellipse", "line", "text", "g"]) {
 			assert.equal(registries.shapes.isKnownType(type), true);
 		}
-		assert.equal(registries.shapes.isKnownType("box"), false);
+		assert.equal(registries.shapes.isKnownType("box"), true);
+		assert.equal(registries.attributes.has("box-attributes"), true);
 		assert.equal(registries.commands.find("stats")?.helpLine, "stats            — count shapes");
 		assert.equal(registries.commands.find("dir")?.helpLine, "dir              — list directory");
 		assert.ok(registries.commands.find("help"));

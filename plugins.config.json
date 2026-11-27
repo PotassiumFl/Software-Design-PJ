@@ -2,6 +2,9 @@
   "plugins": [
     {
       "module": "./plugins/command-dir/src/DirPlugin.ts"
+    },
+    {
+      "module": "./plugins/shape-box/src/BoxPlugin.ts"
     }
   ]
 }
